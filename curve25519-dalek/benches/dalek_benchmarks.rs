@@ -109,15 +109,8 @@ mod edwards_benches {
         let mut c = Criterion::default();
         let mut g = c.benchmark_group("edwards benches");
 
-        compress(&mut g);
-        decompress(&mut g);
-        #[cfg(feature = "alloc")]
-        compress_batch(&mut g);
         consttime_fixed_base_scalar_mul(&mut g);
         consttime_variable_base_scalar_mul(&mut g);
-        vartime_double_base_scalar_mul(&mut g);
-        encode_to_curve(&mut g);
-        hash_to_curve(&mut g);
     }
 }
 
@@ -411,9 +404,6 @@ mod scalar_benches {
 }
 
 criterion_main!(
-    scalar_benches::scalar_benches,
     montgomery_benches::montgomery_benches,
-    ristretto_benches::ristretto_benches,
     edwards_benches::edwards_benches,
-    multiscalar_benches::multiscalar_benches,
 );
