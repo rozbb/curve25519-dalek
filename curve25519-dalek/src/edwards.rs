@@ -646,6 +646,13 @@ impl EdwardsPoint {
             .collect()
     }
 
+    /// Converts `fe_bytes` to a field element, then runs the `map_to_curve` function on it.
+    #[cfg(feature = "digest")]
+    pub fn map_to_curve_from_bytes(fe_bytes: &[u8; 32]) -> EdwardsPoint {
+        let fe = FieldElement::from_bytes(fe_bytes);
+        Self::map_to_curve(fe)
+    }
+
     #[cfg(feature = "digest")]
     // The function `map_to_curve` calculates an [EdwardsPoint] from a [FieldElement].
     fn map_to_curve(fe: FieldElement) -> EdwardsPoint {
