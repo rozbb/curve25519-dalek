@@ -119,6 +119,43 @@ theorem load8_spec (s : Slice Std.U8) (i : Std.Usize) (h : i.val + 8 ≤ s.lengt
   rw [or_step (by omega) (by omega) i36_post1 (by norm_num), v7, a48]
 
 
+/-- One step of the byte chain, for a wider right operand than a byte. -/
+theorem or_step' {x y z : Std.U64} {k m : ℕ} (hx : x.val < 2 ^ k) (hy : y.val < 2 ^ m)
+    (hz : z.val = y.val <<< k % Std.U64.size) (hk : k + m ≤ 64) :
+    (x ||| z).val = x.val + y.val * 2 ^ k := by
+  have hsize : Std.U64.size = 2 ^ 64 := by scalar_tac
+  have hlt : y.val * 2 ^ k < 2 ^ 64 := by
+    calc y.val * 2 ^ k < 2 ^ m * 2 ^ k := (Nat.mul_lt_mul_right (Nat.two_pow_pos k)).mpr hy
+    _ = 2 ^ (k + m) := by ring
+    _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have hzv : z.val = y.val * 2 ^ k := by
+    rw [hz, hsize, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hlt]
+  show x.val ||| z.val = _
+  rw [hzv, ← Nat.shiftLeft_eq, or_shift _ _ _ hx, Nat.shiftLeft_eq]
+
+/-- Truncating a `u64` to a `u8`. -/
+theorem cast8_val (x : Std.U64) : (Std.UScalar.cast .U8 x).val = x.val % 2 ^ 8 := by
+  rw [Std.UScalar.cast_val_eq]; norm_num [Std.UScalarTy.numBits]
+
+/-- Writing one byte of a 32-byte array. -/
+theorem byteAt_set (b : Std.Array Std.U8 32#usize) (j : Std.Usize) (x : Std.U8) (k : Nat)
+    (hk : k < 32) : byteAt (Std.Array.set b j x) k = if k = j.val then x.val else byteAt b k := by
+  have hl : b.val.length = 32 := b.property
+  simp only [byteAt, Std.Array.set_val_eq, List.getElem!_eq_getElem?_getD, List.getElem?_set]
+  split <;> rename_i he
+  · subst he; simp [hl, hk]
+  · simp [Ne.symm he]
+
+/-- The top bit of the last byte is clear. -/
+theorem and_two_pow_seven (x : ℕ) (h : x < 2 ^ 7) : x &&& 2 ^ 7 = 0 := by
+  apply Nat.eq_of_testBit_eq
+  intro j
+  rw [Nat.testBit_and, Nat.zero_testBit, Nat.testBit_two_pow]
+  by_cases hj : 7 = j
+  · subst hj; simp [Nat.testBit_lt_two_pow h]
+  · simp [hj]
+
+
 attribute [step] load8_spec
 
 /-- The integer 32 little-endian bytes spell out. -/
@@ -135,6 +172,20 @@ def bytesVal (b : Std.Array Std.U8 32#usize) : Nat :=
 theorem sliceByte_to_slice (b : Std.Array Std.U8 32#usize) (j : Nat) :
     sliceByte (b.to_slice) j = byteAt b j := by
   simp [sliceByte, byteAt, Std.Array.to_slice]
+
+/-- `to_bytes` writes all 32 bytes in order; this reads the result off in one step. -/
+theorem bytesVal_set32 (b : Std.Array Std.U8 32#usize) (v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 v18 v19 v20 v21 v22 v23 v24 v25 v26 v27 v28 v29 v30 v31 : Std.U8) :
+    bytesVal ((((((((((((((((((((((((((((((((b.set 0#usize v0).set 1#usize v1).set 2#usize v2).set 3#usize v3).set 4#usize v4).set 5#usize v5).set 6#usize v6).set 7#usize v7).set 8#usize v8).set 9#usize v9).set 10#usize v10).set 11#usize v11).set 12#usize v12).set 13#usize v13).set 14#usize v14).set 15#usize v15).set 16#usize v16).set 17#usize v17).set 18#usize v18).set 19#usize v19).set 20#usize v20).set 21#usize v21).set 22#usize v22).set 23#usize v23).set 24#usize v24).set 25#usize v25).set 26#usize v26).set 27#usize v27).set 28#usize v28).set 29#usize v29).set 30#usize v30).set 31#usize v31) =
+      v0.val + v1.val * 2 ^ 8 + v2.val * 2 ^ 16 + v3.val * 2 ^ 24 + v4.val * 2 ^ 32 +
+      v5.val * 2 ^ 40 + v6.val * 2 ^ 48 + v7.val * 2 ^ 56 + v8.val * 2 ^ 64 + v9.val * 2 ^ 72 +
+      v10.val * 2 ^ 80 + v11.val * 2 ^ 88 + v12.val * 2 ^ 96 + v13.val * 2 ^ 104 +
+      v14.val * 2 ^ 112 + v15.val * 2 ^ 120 + v16.val * 2 ^ 128 + v17.val * 2 ^ 136 +
+      v18.val * 2 ^ 144 + v19.val * 2 ^ 152 + v20.val * 2 ^ 160 + v21.val * 2 ^ 168 +
+      v22.val * 2 ^ 176 + v23.val * 2 ^ 184 + v24.val * 2 ^ 192 + v25.val * 2 ^ 200 +
+      v26.val * 2 ^ 208 + v27.val * 2 ^ 216 + v28.val * 2 ^ 224 + v29.val * 2 ^ 232 +
+      v30.val * 2 ^ 240 + v31.val * 2 ^ 248 := by
+  simp [bytesVal, byteAt_set]
+
 
 set_option maxHeartbeats 16000000 in
 /-- `from_bytes` reads the 32 bytes as an integer and drops bit 255. -/
