@@ -11,7 +11,8 @@ this module proves are the whole of that:
 * doubling: `x(2P) · (2y)² = (x² - a₄)²`;
 * differential addition: `x(P+Q) · x(P-Q) · (x₁ - x₂)² = (x₁x₂ - a₄)²`.
 
-Both are stated with denominators cleared, because that is the form the projective ladder uses.
+Both are stated with denominators cleared, because that is the form the projective ladder uses,
+and then lifted to mathlib's `Affine.Point` addition.
 -/
 
 open WeierstrassCurve
@@ -65,5 +66,79 @@ theorem xadd_id (a₂ a₄ x₁ y₁ x₂ y₂ : BaseField) (hne : x₁ ≠ x₂
       - 2 * (a₂ + x₁ + x₂) * (x₁ - x₂) ^ 2) * h1
     + (-(y₁ ^ 2 - y₂ ^ 2 + (x₁ ^ 3 + a₂ * x₁ ^ 2 + a₄ * x₁) - (x₂ ^ 3 + a₂ * x₂ ^ 2 + a₄ * x₂))
       - 2 * (a₂ + x₁ + x₂) * (x₁ - x₂) ^ 2) * h2
+
+/-! ## The identities at the level of mathlib's group law -/
+
+theorem uCoord_add {W : WeierstrassCurve BaseField} {x₁ y₁ x₂ y₂ : BaseField}
+    (h₁ : W.toAffine.Nonsingular x₁ y₁) (h₂ : W.toAffine.Nonsingular x₂ y₂) (hne : x₁ ≠ x₂) :
+    uCoord (Affine.Point.some x₁ y₁ h₁ + Affine.Point.some x₂ y₂ h₂)
+      = W.toAffine.addX x₁ x₂ (W.toAffine.slope x₁ x₂ y₁ y₂) := by
+  rw [Affine.Point.add_def]
+  unfold Affine.Point.add
+  dsimp only
+  rw [dif_neg (by simp [hne])]
+  rfl
+
+theorem uCoord_dbl {W : WeierstrassCurve BaseField} {x y : BaseField}
+    (h : W.toAffine.Nonsingular x y) (hs : MontShape W) (hy : y ≠ 0) :
+    uCoord (Affine.Point.some x y h + Affine.Point.some x y h)
+      = W.toAffine.addX x x (W.toAffine.slope x x y y) := by
+  rw [Affine.Point.add_def]
+  unfold Affine.Point.add
+  dsimp only
+  rw [dif_neg ?_]
+  · rfl
+  · rintro ⟨-, hyy⟩
+    apply hy
+    have : W.toAffine.negY x y = -y := by
+      simp [Affine.negY, hs.ha1, hs.ha3]
+    rw [this] at hyy
+    have : (2 : BaseField) * y = 0 := by linear_combination hyy
+    rcases mul_eq_zero.mp this with h' | h'
+    · exact absurd h' two_ne
+    · exact h'
+
+theorem negY_eq {W : WeierstrassCurve BaseField} (hs : MontShape W) (x y : BaseField) :
+    W.toAffine.negY x y = -y := by simp [Affine.negY, hs.ha1, hs.ha3]
+
+theorem slope_dbl {W : WeierstrassCurve BaseField} (hs : MontShape W) {x y : BaseField}
+    (hy : y ≠ 0) :
+    W.toAffine.slope x x y y = (3 * x ^ 2 + 2 * W.a₂ * x + W.a₄) / (2 * y) := by
+  have h2y : (2 : BaseField) * y ≠ 0 := mul_ne_zero two_ne hy
+  rw [Affine.slope, if_pos rfl, if_neg ?_, negY_eq hs]
+  · congr 1
+    · simp [hs.ha1]
+    · ring
+  · rw [negY_eq hs]
+    intro hc
+    exact h2y (by linear_combination hc)
+
+theorem xdbl_point {W : WeierstrassCurve BaseField} (hs : MontShape W) {x y : BaseField}
+    (h : W.toAffine.Nonsingular x y) (hy : y ≠ 0) :
+    uCoord (Affine.Point.some x y h + Affine.Point.some x y h) * (2 * y) ^ 2
+      = (x ^ 2 - W.a₄) ^ 2 := by
+  have h2y : (2 : BaseField) * y ≠ 0 := mul_ne_zero two_ne hy
+  have hcurve : y ^ 2 = x ^ 3 + W.a₂ * x ^ 2 + W.a₄ * x :=
+    eq_of_equation hs h.1
+  rw [uCoord_dbl h hs hy, Affine.addX, hs.ha1]
+  simp only [zero_mul, add_zero]
+  exact xdbl_id W.a₂ W.a₄ x y _ hcurve (by rw [slope_dbl hs hy, div_mul_cancel₀ _ h2y])
+
+theorem slope_add {W : WeierstrassCurve BaseField} {x₁ y₁ x₂ y₂ : BaseField} (hne : x₁ ≠ x₂) :
+    W.toAffine.slope x₁ x₂ y₁ y₂ = (y₁ - y₂) / (x₁ - x₂) := by
+  rw [Affine.slope, if_neg hne]
+
+theorem xadd_point {W : WeierstrassCurve BaseField} (hs : MontShape W)
+    {x₁ y₁ x₂ y₂ : BaseField} (h₁ : W.toAffine.Nonsingular x₁ y₁)
+    (h₂ : W.toAffine.Nonsingular x₂ y₂) (hne : x₁ ≠ x₂) :
+    uCoord (Affine.Point.some x₁ y₁ h₁ + Affine.Point.some x₂ y₂ h₂)
+      * uCoord (Affine.Point.some x₁ y₁ h₁ - Affine.Point.some x₂ y₂ h₂) * (x₁ - x₂) ^ 2
+      = (x₁ * x₂ - W.a₄) ^ 2 := by
+  rw [sub_eq_add_neg, Affine.Point.neg_some, uCoord_add h₁ h₂ hne,
+    uCoord_add h₁ _ hne, slope_add hne, slope_add hne, Affine.addX, Affine.addX, hs.ha1,
+    negY_eq hs]
+  simp only [zero_mul, add_zero]
+  rw [show y₁ - -y₂ = y₁ + y₂ from by ring]
+  exact xadd_id W.a₂ W.a₄ x₁ y₁ x₂ y₂ hne (eq_of_equation hs h₁.1) (eq_of_equation hs h₂.1)
 
 end Kummer
