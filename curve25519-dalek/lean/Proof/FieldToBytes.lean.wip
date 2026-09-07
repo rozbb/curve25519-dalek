@@ -10,20 +10,90 @@ set_option maxRecDepth 100000
 
 This file holds the `to_bytes` correctness proof. It is **not** imported by `Proof.lean`, and
 carries a `.wip` suffix so `lake build` does not pick it up, because it does not build in a
-reasonable time: it elaborates, but the two big `omega` calls at the end (32 byte expressions
-over five 51-bit limbs, and the canonicalisation chain against `p = 2^255 - 19`) produce
-certificates that take hours to check.
+reasonable time.
 
-The fix is to split those two `omega`s per limb — each limb owns six or seven whole bytes plus
-a boundary byte shared with its neighbour, so the byte-assembly identity decomposes into five
-small problems instead of one large one. Nothing about the mathematics changes.
-
-What the proof establishes: `to_bytes` writes the canonical representative of the element,
+What it establishes: `to_bytes` writes the canonical representative of the element,
 little-endian. The `q` chain at the top computes whether the value is at least `p` — that is,
 whether `value + 19` carries out of bit 254 — and the fold that follows subtracts `p` exactly
 when it does, so the result is in `[0, p)` and the top bit of the last byte is clear, which is
 what the final `debug_assert!` in the extracted code checks.
+
+The two pieces of arithmetic have been lifted out into `byteAssembly` and `canonicalise` below,
+which are pure statements about naturals and prove in about ten seconds each. Inside the
+monadic proof the same two `omega` calls did not finish in hours, because `omega` reads the
+whole local context and `step*` leaves roughly two hundred hypotheses behind. Lifting them was
+a large improvement but not the whole story: the assembled proof still does not finish, so
+something else in the same 200-hypothesis context is also pathological. The next thing to try
+is `clear`ing the spent `_post` hypotheses as the proof goes, or splitting the monadic walk at
+the `reduce` boundary so the byte-writing half starts from a small context.
 -/
+/-- The 32 little-endian bytes of a five-limb, 255-bit number reassemble to the number. -/
+theorem byteAssembly (L0 L1 L2 L3 L4 : Nat)
+    (h0 : L0 < 2 ^ 51) (h1 : L1 < 2 ^ 51) (h2 : L2 < 2 ^ 51) (h3 : L3 < 2 ^ 51)
+    (h4 : L4 < 2 ^ 51) :
+    (L0 % 2 ^ 8) + (L0 / 2 ^ 8 % 2 ^ 8) * 2 ^ 8 + (L0 / 2 ^ 16 % 2 ^ 8) * 2 ^ 16 +
+    (L0 / 2 ^ 24 % 2 ^ 8) * 2 ^ 24 + (L0 / 2 ^ 32 % 2 ^ 8) * 2 ^ 32 + (L0 / 2 ^ 40 % 2 ^ 8) * 2 ^ 40 +
+    ((L0 / 2 ^ 48 + L1 * 2 ^ 3) % 2 ^ 8) * 2 ^ 48 + (L1 / 2 ^ 5 % 2 ^ 8) * 2 ^ 56 +
+    (L1 / 2 ^ 13 % 2 ^ 8) * 2 ^ 64 + (L1 / 2 ^ 21 % 2 ^ 8) * 2 ^ 72 + (L1 / 2 ^ 29 % 2 ^ 8) * 2 ^ 80 +
+    (L1 / 2 ^ 37 % 2 ^ 8) * 2 ^ 88 + ((L1 / 2 ^ 45 + L2 * 2 ^ 6) % 2 ^ 8) * 2 ^ 96 +
+    (L2 / 2 ^ 2 % 2 ^ 8) * 2 ^ 104 + (L2 / 2 ^ 10 % 2 ^ 8) * 2 ^ 112 +
+    (L2 / 2 ^ 18 % 2 ^ 8) * 2 ^ 120 + (L2 / 2 ^ 26 % 2 ^ 8) * 2 ^ 128 +
+    (L2 / 2 ^ 34 % 2 ^ 8) * 2 ^ 136 + (L2 / 2 ^ 42 % 2 ^ 8) * 2 ^ 144 +
+    ((L2 / 2 ^ 50 + L3 * 2 ^ 1) % 2 ^ 8) * 2 ^ 152 + (L3 / 2 ^ 7 % 2 ^ 8) * 2 ^ 160 +
+    (L3 / 2 ^ 15 % 2 ^ 8) * 2 ^ 168 + (L3 / 2 ^ 23 % 2 ^ 8) * 2 ^ 176 +
+    (L3 / 2 ^ 31 % 2 ^ 8) * 2 ^ 184 + (L3 / 2 ^ 39 % 2 ^ 8) * 2 ^ 192 +
+    ((L3 / 2 ^ 47 + L4 * 2 ^ 4) % 2 ^ 8) * 2 ^ 200 + (L4 / 2 ^ 4 % 2 ^ 8) * 2 ^ 208 +
+    (L4 / 2 ^ 12 % 2 ^ 8) * 2 ^ 216 + (L4 / 2 ^ 20 % 2 ^ 8) * 2 ^ 224 +
+    (L4 / 2 ^ 28 % 2 ^ 8) * 2 ^ 232 + (L4 / 2 ^ 36 % 2 ^ 8) * 2 ^ 240 +
+    (L4 / 2 ^ 44 % 2 ^ 8) * 2 ^ 248
+      = L0 + 2 ^ 51 * L1 + 2 ^ 102 * L2 + 2 ^ 153 * L3 + 2 ^ 204 * L4 := by
+  have d0 : L0 = L0 % 2 ^ 8 + 2 ^ 8 * (L0 / 2 ^ 8 % 2 ^ 8) + 2 ^ 16 * (L0 / 2 ^ 16 % 2 ^ 8)
+      + 2 ^ 24 * (L0 / 2 ^ 24 % 2 ^ 8) + 2 ^ 32 * (L0 / 2 ^ 32 % 2 ^ 8)
+      + 2 ^ 40 * (L0 / 2 ^ 40 % 2 ^ 8) + 2 ^ 48 * (L0 / 2 ^ 48) := by omega
+  have d1 : L1 = L1 % 32 + 2 ^ 5 * (L1 / 2 ^ 5 % 2 ^ 8) + 2 ^ 13 * (L1 / 2 ^ 13 % 2 ^ 8)
+      + 2 ^ 21 * (L1 / 2 ^ 21 % 2 ^ 8) + 2 ^ 29 * (L1 / 2 ^ 29 % 2 ^ 8)
+      + 2 ^ 37 * (L1 / 2 ^ 37 % 2 ^ 8) + 2 ^ 45 * (L1 / 2 ^ 45) := by omega
+  have d2 : L2 = L2 % 4 + 2 ^ 2 * (L2 / 2 ^ 2 % 2 ^ 8) + 2 ^ 10 * (L2 / 2 ^ 10 % 2 ^ 8)
+      + 2 ^ 18 * (L2 / 2 ^ 18 % 2 ^ 8) + 2 ^ 26 * (L2 / 2 ^ 26 % 2 ^ 8)
+      + 2 ^ 34 * (L2 / 2 ^ 34 % 2 ^ 8) + 2 ^ 42 * (L2 / 2 ^ 42 % 2 ^ 8)
+      + 2 ^ 50 * (L2 / 2 ^ 50) := by omega
+  have d3 : L3 = L3 % 128 + 2 ^ 7 * (L3 / 2 ^ 7 % 2 ^ 8) + 2 ^ 15 * (L3 / 2 ^ 15 % 2 ^ 8)
+      + 2 ^ 23 * (L3 / 2 ^ 23 % 2 ^ 8) + 2 ^ 31 * (L3 / 2 ^ 31 % 2 ^ 8)
+      + 2 ^ 39 * (L3 / 2 ^ 39 % 2 ^ 8) + 2 ^ 47 * (L3 / 2 ^ 47) := by omega
+  have d4 : L4 = L4 % 16 + 2 ^ 4 * (L4 / 2 ^ 4 % 2 ^ 8) + 2 ^ 12 * (L4 / 2 ^ 12 % 2 ^ 8)
+      + 2 ^ 20 * (L4 / 2 ^ 20 % 2 ^ 8) + 2 ^ 28 * (L4 / 2 ^ 28 % 2 ^ 8)
+      + 2 ^ 36 * (L4 / 2 ^ 36 % 2 ^ 8) + 2 ^ 44 * (L4 / 2 ^ 44 % 2 ^ 8) := by omega
+  have e6 : (L0 / 2 ^ 48 + L1 * 2 ^ 3) % 2 ^ 8 = L0 / 2 ^ 48 + 8 * (L1 % 32) := by omega
+  have e12 : (L1 / 2 ^ 45 + L2 * 2 ^ 6) % 2 ^ 8 = L1 / 2 ^ 45 + 64 * (L2 % 4) := by omega
+  have e19 : (L2 / 2 ^ 50 + L3 * 2 ^ 1) % 2 ^ 8 = L2 / 2 ^ 50 + 2 * (L3 % 128) := by omega
+  have e25 : (L3 / 2 ^ 47 + L4 * 2 ^ 4) % 2 ^ 8 = L3 / 2 ^ 47 + 16 * (L4 % 16) := by omega
+  rw [e6, e12, e19, e25]
+  omega
+
+/-- The final reduction in `to_bytes`: the `q` chain decides whether the value is at least `p`,
+and the fold that follows subtracts `p` exactly when it is. -/
+theorem canonicalise (F0 F1 F2 F3 F4 E C Q Q1 Q2 Q3 Q4 M0 C1 M1 C2 M2 C3 M3 C4 M4 : Nat)
+    (b0 : F0 < 2 ^ 51 + 19) (b1 : F1 < 2 ^ 51 + 1) (b2 : F2 < 2 ^ 51 + 1)
+    (b3 : F3 < 2 ^ 51 + 1) (b4 : F4 < 2 ^ 51 + 1)
+    (hq : Q = (F0 + 19) / 2 ^ 51) (hq1 : Q1 = (F1 + Q) / 2 ^ 51)
+    (hq2 : Q2 = (F2 + Q1) / 2 ^ 51) (hq3 : Q3 = (F3 + Q2) / 2 ^ 51)
+    (hq4 : Q4 = (F4 + Q3) / 2 ^ 51)
+    (hm0 : M0 = (F0 + 19 * Q4) % 2 ^ 51) (hc1 : C1 = F1 + (F0 + 19 * Q4) / 2 ^ 51)
+    (hm1 : M1 = C1 % 2 ^ 51) (hc2 : C2 = F2 + C1 / 2 ^ 51) (hm2 : M2 = C2 % 2 ^ 51)
+    (hc3 : C3 = F3 + C2 / 2 ^ 51) (hm3 : M3 = C3 % 2 ^ 51)
+    (hc4 : C4 = F4 + C3 / 2 ^ 51) (hm4 : M4 = C4 % 2 ^ 51)
+    (hred : F0 + 2 ^ 51 * F1 + 2 ^ 102 * F2 + 2 ^ 153 * F3 + 2 ^ 204 * F4 + p * C = E) :
+    M0 + 2 ^ 51 * M1 + 2 ^ 102 * M2 + 2 ^ 153 * M3 + 2 ^ 204 * M4 = E % p := by
+  have hsum : F0 + 2 ^ 51 * F1 + 2 ^ 102 * F2 + 2 ^ 153 * F3 + 2 ^ 204 * F4 + 19
+      = (F0 + 19) % 2 ^ 51 + 2 ^ 51 * ((F1 + Q) % 2 ^ 51) + 2 ^ 102 * ((F2 + Q1) % 2 ^ 51)
+        + 2 ^ 153 * ((F3 + Q2) % 2 ^ 51) + 2 ^ 204 * ((F4 + Q3) % 2 ^ 51)
+        + 2 ^ 255 * Q4 := by omega
+  have hq4le : Q4 ≤ 1 := by omega
+  have hres : M0 + 2 ^ 51 * M1 + 2 ^ 102 * M2 + 2 ^ 153 * M3 + 2 ^ 204 * M4 + 2 ^ 255 * Q4
+      = F0 + 19 * Q4 + 2 ^ 51 * F1 + 2 ^ 102 * F2 + 2 ^ 153 * F3 + 2 ^ 204 * F4 := by omega
+  simp only [p] at hred ⊢
+  omega
+
 namespace Field
 set_option maxHeartbeats 1000000000 in
 /-- `to_bytes` writes the canonical representative of the element, little-endian. It reduces
@@ -145,37 +215,21 @@ theorem to_bytes_spec (a : FieldElement51) (ha : Bnd 52 a) :
         show (128#u8).val = 2 ^ 7 from rfl, h115]
       exact and_two_pow_seven _ h114
     scalar_tac)
-  -- Each limb owns six or seven whole bytes plus a boundary byte shared with its neighbour, so
-  -- the byte assembly splits into five one-variable problems and four two-variable ones.
-  have d0 : i39.val = i40.val + 2 ^ 8 * i42.val + 2 ^ 16 * i44.val + 2 ^ 24 * i46.val
-      + 2 ^ 32 * i48.val + 2 ^ 40 * i50.val + 2 ^ 48 * (i39.val / 2 ^ 48) := by
-    rw [c0, c1, c2, c3, c4, c5]; omega
-  have b6 : i55.val = i39.val / 2 ^ 48 + 8 * (i52.val % 32) := by rw [c6]; omega
-  have d1 : i52.val = i52.val % 32 + 2 ^ 5 * (i57.val + 2 ^ 8 * i59.val + 2 ^ 16 * i61.val
-      + 2 ^ 24 * i63.val + 2 ^ 32 * i65.val) + 2 ^ 45 * (i52.val / 2 ^ 45) := by
-    rw [c7, c8, c9, c10, c11]; omega
-  have b12 : i70.val = i52.val / 2 ^ 45 + 64 * (i67.val % 4) := by rw [c12]; omega
-  have d2 : i67.val = i67.val % 4 + 2 ^ 2 * (i72.val + 2 ^ 8 * i74.val + 2 ^ 16 * i76.val
-      + 2 ^ 24 * i78.val + 2 ^ 32 * i80.val + 2 ^ 40 * i82.val)
-      + 2 ^ 50 * (i67.val / 2 ^ 50) := by
-    rw [c13, c14, c15, c16, c17, c18]; omega
-  have b19 : i87.val = i67.val / 2 ^ 50 + 2 * (i84.val % 128) := by rw [c19]; omega
-  have d3 : i84.val = i84.val % 128 + 2 ^ 7 * (i89.val + 2 ^ 8 * i91.val + 2 ^ 16 * i93.val
-      + 2 ^ 24 * i95.val + 2 ^ 32 * i97.val) + 2 ^ 47 * (i84.val / 2 ^ 47) := by
-    rw [c20, c21, c22, c23, c24]; omega
-  have b25 : i102.val = i84.val / 2 ^ 47 + 16 * (i99.val % 16) := by rw [c25]; omega
-  have d4 : i99.val = i99.val % 16 + 2 ^ 4 * (i104.val + 2 ^ 8 * i106.val + 2 ^ 16 * i108.val
-      + 2 ^ 24 * i110.val + 2 ^ 32 * i112.val + 2 ^ 40 * i114.val) := by
-    rw [c26, c27, c28, c29, c30, c31]; omega
   have hV : bytesVal s32 = i39.val + 2 ^ 51 * i52.val + 2 ^ 102 * i67.val
       + 2 ^ 153 * i84.val + 2 ^ 204 * i99.val := by
-    rw [s32_post, s31_post, s30_post, s29_post, s28_post, s27_post, s26_post, s25_post, s24_post, s23_post, s22_post, s21_post, s20_post, s19_post, s18_post, s17_post, s16_post, s15_post, s14_post, s13_post, s12_post, s11_post, s10_post, s9_post, s8_post, s7_post, s6_post, s5_post, s4_post, s3_post, s2_post, s1_post, bytesVal_set32, b6, b12, b19, b25]
-    omega
+    rw [s32_post, s31_post, s30_post, s29_post, s28_post, s27_post, s26_post, s25_post, s24_post, s23_post, s22_post, s21_post, s20_post, s19_post, s18_post, s17_post, s16_post, s15_post, s14_post, s13_post, s12_post, s11_post, s10_post, s9_post, s8_post, s7_post, s6_post, s5_post, s4_post, s3_post, s2_post, s1_post, bytesVal_set32,
+      c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18,
+      c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31]
+    exact byteAssembly _ _ _ _ _ hL0 hL1 hL2 hL3 hL4
   have hC : i39.val + 2 ^ 51 * i52.val + 2 ^ 102 * i67.val + 2 ^ 153 * i84.val
       + 2 ^ 204 * i99.val = eval a % p := by
-    rw [r39, r52, r67, r84, r99, v18, v24, v30, v36, v38]
-    simp only [p] at hred ⊢
-    omega
+    rw [r39, r52, r67, r84, r99]
+    exact canonicalise (limb fe 0) (limb fe 1) (limb fe 2) (limb fe 3) (limb fe 4)
+      (eval a) (limb a 4 / 2 ^ 51) q.val q1.val q2.val q3.val q4.val
+      i18.val i16.val i24.val i22.val i30.val i28.val i36.val i34.val i38.val
+      b0 b1 b2 b3 b4 vq vq1 vq2 vq3 vq4
+      (by rw [v18, v11]) (by rw [v16, v14, v11]) v24 (by rw [v22, v20]) v30
+      (by rw [v28, v26]) v36 (by rw [v34, v32]) v38 hred
   rw [hV, hC]
 
 
