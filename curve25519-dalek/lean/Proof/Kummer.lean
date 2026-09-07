@@ -141,4 +141,55 @@ theorem xadd_point {W : WeierstrassCurve BaseField} (hs : MontShape W)
   rw [show y₁ - -y₂ = y₁ + y₂ from by ring]
   exact xadd_id W.a₂ W.a₄ x₁ y₁ x₂ y₂ hne (eq_of_equation hs h₁.1) (eq_of_equation hs h₂.1)
 
+/-! ## The u-line
+
+Putting the twist by `d` in Weierstrass form uses the map `u ↦ d·u`, so the u-coordinate of a
+point on `Twist d` is `x / d`. In terms of `u` the two identities lose every trace of `d`: the
+u-line of the curve and of any of its twists carry the *same* arithmetic. That is why one
+ladder, which never sees `d`, serves both branches of the specification. -/
+
+/-- `Curve` is the twist by `1`: the specification's two branches live on the same family. -/
+theorem curve_eq_twist_one : Curve = Twist 1 := by
+  simp only [Curve, Twist, WeierstrassCurve.mk.injEq]
+  norm_num
+
+/-- The u-coordinate of a point on the twist by `d`: the twist is put in Weierstrass form by
+`u ↦ d·u`, so `u = x / d`. -/
+noncomputable def uT (d : BaseField) {W : WeierstrassCurve BaseField} (P : W.toAffine.Point) :
+    BaseField := uCoord P / d
+
+/-- Doubling on the u-line of the twist by `d`. This is the same identity for every `d` — in
+particular the same for the curve (`d = 1`) and for the twist — which is why one ladder serves
+both. -/
+theorem udbl_twist (d u y : BaseField) (hd : d ≠ 0)
+    (h : (Twist d).toAffine.Nonsingular (d * u) y) (hy : y ≠ 0) :
+    uCoord (Affine.Point.some (d * u) y h + Affine.Point.some (d * u) y h) / d
+      * (4 * (u ^ 3 + 486662 * u ^ 2 + u)) = (u ^ 2 - 1) ^ 2 := by
+  have ha2 : (Twist d).a₂ = d * 486662 := rfl
+  have ha4 : (Twist d).a₄ = d ^ 2 := rfl
+  have hx := xdbl_point (twist_shape d) h hy
+  have hcurve := eq_of_equation (twist_shape d) h.1
+  rw [ha4] at hx
+  rw [ha2, ha4] at hcurve
+  have hd3 : (d : BaseField) ^ 3 ≠ 0 := pow_ne_zero 3 hd
+  rw [div_mul_eq_mul_div, div_eq_iff hd]
+  refine mul_right_cancel₀ hd3 ?_
+  linear_combination hx
+    - (4 * uCoord (Affine.Point.some (d * u) y h + Affine.Point.some (d * u) y h)) * hcurve
+
+/-- Differential addition on the u-line of the twist by `d`, again independent of `d`. -/
+theorem uadd_twist (d u₁ y₁ u₂ y₂ : BaseField) (hd : d ≠ 0) (hne : u₁ ≠ u₂)
+    (h₁ : (Twist d).toAffine.Nonsingular (d * u₁) y₁)
+    (h₂ : (Twist d).toAffine.Nonsingular (d * u₂) y₂) :
+    uCoord (Affine.Point.some (d * u₁) y₁ h₁ + Affine.Point.some (d * u₂) y₂ h₂) / d
+      * (uCoord (Affine.Point.some (d * u₁) y₁ h₁ - Affine.Point.some (d * u₂) y₂ h₂) / d)
+      * (u₁ - u₂) ^ 2 = (u₁ * u₂ - 1) ^ 2 := by
+  have ha4 : (Twist d).a₄ = d ^ 2 := rfl
+  have hxne : d * u₁ ≠ d * u₂ := fun hc => hne (mul_left_cancel₀ hd hc)
+  have hx := xadd_point (twist_shape d) h₁ h₂ hxne
+  rw [ha4] at hx
+  rw [div_mul_div_comm, div_mul_eq_mul_div, div_eq_iff (mul_ne_zero hd hd)]
+  refine mul_right_cancel₀ (pow_ne_zero 2 hd) ?_
+  linear_combination hx
+
 end Kummer
