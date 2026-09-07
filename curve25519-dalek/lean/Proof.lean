@@ -8,6 +8,7 @@ import Proof.Swap
 import Proof.Ladder
 import Proof.LadderLoop
 import Proof.Constants
+import Proof.Kummer
 
 /-!
 # The proof of `TopLevelTheorems.x25519_eq_scalarMul`
@@ -31,6 +32,12 @@ computation with `scalarMul`.
 | `Proof.Ladder` | `differential_add_and_double` and `ladder_step` |
 | `Proof.LadderLoop` | `Scalar::bit`, and the 255-step ladder loop |
 | `Proof.Constants` | `ZERO`, `ONE`, the projective identity, and `clamp_integer` |
+
+## The curve layer
+
+| Module | |
+| --- | --- |
+| `Proof.Kummer` | the x-line of a Montgomery-shaped Weierstrass curve: the doubling and differential-addition identities |
 
 Everything in the field layer is stated the same way: the represented element (`fp`, the value
 in `BaseField`) is what it should be, and the limbs are still small enough (`Bnd k`) for
