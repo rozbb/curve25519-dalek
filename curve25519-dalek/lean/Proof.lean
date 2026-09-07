@@ -9,6 +9,7 @@ import Proof.Swap
 import Proof.Ladder
 import Proof.LadderLoop
 import Proof.Constants
+import Proof.Bits
 import Proof.Kummer
 import Proof.LadderMath
 import Proof.LadderSpec
@@ -36,6 +37,7 @@ computation with `scalarMul`.
 | `Proof.Ladder` | `differential_add_and_double` and `ladder_step` |
 | `Proof.LadderLoop` | `Scalar::bit`, and the 255-step ladder loop |
 | `Proof.Constants` | `ZERO`, `ONE`, the projective identity, and `clamp_integer` |
+| `Proof.Bits` | bytes against bits: `Scalar::bit` is a bit of the little-endian value |
 
 ## The curve layer
 
