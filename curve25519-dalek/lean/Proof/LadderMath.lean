@@ -53,4 +53,98 @@ theorem xStep_add_correct (d u₁ y₁ u₂ y₂ : BaseField) (hd : d ≠ 0) (hn
   rw [xStep_snd]
   linear_combination 4 * uadd_twist d u₁ y₁ u₂ y₂ hd hne h₁ h₂
 
+/-- `xStep` is homogeneous: scaling either projective input scales the outputs. -/
+theorem xStep_homog (a b PU PW QU QW D : BaseField) :
+    Field.xStep (a * PU) (a * PW) (b * QU) (b * QW) D
+      = ((a ^ 4 * (Field.xStep PU PW QU QW D).1.1,
+          a ^ 4 * (Field.xStep PU PW QU QW D).1.2),
+         ((a * b) ^ 2 * (Field.xStep PU PW QU QW D).2.1,
+          (a * b) ^ 2 * (Field.xStep PU PW QU QW D).2.2)) := by
+  simp only [Field.xStep, Prod.mk.injEq]
+  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> ring
+
+/-! ## The projective u-line
+
+The ladder works projectively, so the map to record is the one that sends the point at infinity
+to `(1 : 0)`. With that, the doubling half of `xStep` is correct for *every* point — infinity
+and the points of order two included — with no side conditions at all. -/
+
+/-- The projective u-coordinate of a point on the twist by `d`: `(1 : 0)` at infinity. -/
+noncomputable def kap (d : BaseField) (P : (Twist d).toAffine.Point) : BaseField × BaseField :=
+  match P with
+  | .zero => (1, 0)
+  | .some x _ _ => (x / d, 1)
+
+@[simp] theorem kap_zero (d : BaseField) : kap d 0 = (1, 0) := rfl
+
+@[simp] theorem kap_some (d x y : BaseField) (h : (Twist d).toAffine.Nonsingular x y) :
+    kap d (Affine.Point.some x y h) = (x / d, 1) := rfl
+
+theorem kap_of_ne_zero (d : BaseField) {Q : (Twist d).toAffine.Point} (hQ : Q ≠ 0) :
+    kap d Q = (uCoord Q / d, 1) := by
+  cases Q with
+  | zero => exact absurd rfl hQ
+  | some x y h => rfl
+
+/-- Doubling a 2-torsion point gives the point at infinity. -/
+theorem dbl_eq_zero {W : WeierstrassCurve BaseField} (hs : MontShape W) {x y : BaseField}
+    (h : W.toAffine.Nonsingular x y) (hy : y = 0) :
+    Affine.Point.some x y h + Affine.Point.some x y h = 0 := by
+  rw [Affine.Point.add_def]
+  unfold Affine.Point.add
+  dsimp only
+  rw [dif_pos ⟨rfl, by rw [negY_eq hs, hy, neg_zero]⟩]
+
+/-- Doubling a point that is not 2-torsion gives an affine point. -/
+theorem dbl_ne_zero {W : WeierstrassCurve BaseField} (hs : MontShape W) {x y : BaseField}
+    (h : W.toAffine.Nonsingular x y) (hy : y ≠ 0) :
+    Affine.Point.some x y h + Affine.Point.some x y h ≠ 0 := by
+  rw [Affine.Point.add_def]
+  unfold Affine.Point.add
+  dsimp only
+  rw [dif_neg ?_]
+  · simp [Affine.Point.zero_def]
+  · rintro ⟨-, hyy⟩
+    rw [negY_eq hs] at hyy
+    exact hy (by
+      rcases mul_eq_zero.mp (show (2 : BaseField) * y = 0 by linear_combination hyy) with h' | h'
+      · exact absurd h' two_ne
+      · exact h')
+
+theorem udbl_twist' (d x y : BaseField) (hd : d ≠ 0)
+    (h : (Twist d).toAffine.Nonsingular x y) (hy : y ≠ 0) :
+    uCoord (Affine.Point.some x y h + Affine.Point.some x y h) / d
+      * (4 * ((x / d) ^ 3 + 486662 * (x / d) ^ 2 + (x / d))) = ((x / d) ^ 2 - 1) ^ 2 := by
+  have ha2 : (Twist d).a₂ = d * 486662 := rfl
+  have ha4 : (Twist d).a₄ = d ^ 2 := rfl
+  have hx := xdbl_point (twist_shape d) h hy
+  have hcurve := eq_of_equation (twist_shape d) h.1
+  rw [ha4] at hx
+  rw [ha2, ha4] at hcurve
+  field_simp
+  linear_combination hx
+    - (4 * uCoord (Affine.Point.some x y h + Affine.Point.some x y h)) * hcurve
+
+/-- The doubling half of `xStep` computes `2P` on the projective u-line, for every `P` —
+including the point at infinity and the points of order two. -/
+theorem kap_dbl (d : BaseField) (hd : d ≠ 0) (P : (Twist d).toAffine.Point)
+    (QU QW D : BaseField) :
+    (kap d (P + P)).1 * (Field.xStep (kap d P).1 (kap d P).2 QU QW D).1.2
+      = (Field.xStep (kap d P).1 (kap d P).2 QU QW D).1.1 * (kap d (P + P)).2 := by
+  cases P with
+  | zero => simp [Field.xStep, Affine.Point.add_def, Affine.Point.add, kap]
+  | some x y h =>
+    by_cases hy : y = 0
+    · have ha2 : (Twist d).a₂ = d * 486662 := rfl
+      have ha4 : (Twist d).a₄ = d ^ 2 := rfl
+      have hcurve := eq_of_equation (twist_shape d) h.1
+      rw [ha2, ha4, hy] at hcurve
+      have hc0 : x ^ 3 + d * 486662 * x ^ 2 + d ^ 2 * x = 0 := by linear_combination -hcurve
+      rw [dbl_eq_zero (twist_shape d) h hy, kap_zero, kap_some, xStep_fst]
+      simp only [one_mul, mul_zero]
+      field_simp
+      linear_combination 4 * hc0
+    · rw [kap_of_ne_zero d (dbl_ne_zero (twist_shape d) h hy), kap_some, xStep_fst]
+      simpa using udbl_twist' d x y hd h hy
+
 end Kummer
