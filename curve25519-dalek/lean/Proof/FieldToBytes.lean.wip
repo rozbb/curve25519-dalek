@@ -18,14 +18,26 @@ whether `value + 19` carries out of bit 254 — and the fold that follows subtra
 when it does, so the result is in `[0, p)` and the top bit of the last byte is clear, which is
 what the final `debug_assert!` in the extracted code checks.
 
-The two pieces of arithmetic have been lifted out into `byteAssembly` and `canonicalise` below,
-which are pure statements about naturals and prove in about ten seconds each. Inside the
-monadic proof the same two `omega` calls did not finish in hours, because `omega` reads the
-whole local context and `step*` leaves roughly two hundred hypotheses behind. Lifting them was
-a large improvement but not the whole story: the assembled proof still does not finish, so
-something else in the same 200-hypothesis context is also pathological. The next thing to try
-is `clear`ing the spent `_post` hypotheses as the proof goes, or splitting the monadic walk at
-the `reduce` boundary so the byte-writing half starts from a small context.
+## Why it is slow, as far as it has been measured
+
+Bisecting the proof with `sorry` after each stage:
+
+* through `step*` and the write-back facts: **38 s**;
+* adding the thirty-two byte values and the five limb bounds: **7 min**;
+* the rest: did not finish.
+
+So the cost is not in any one tactic. It is in adding facts at all: `step*` leaves roughly two
+hundred hypotheses, several of which have large types (the whole remaining program), and every
+`have` after that pays for the context. Two things were tried and both helped without fixing
+it — lifting the closing arithmetic into `byteAssembly` and `canonicalise` below, which are
+pure statements about naturals and prove in about ten seconds each rather than never; and
+replacing the context-scanning `omega`s in the byte block with direct term proofs.
+
+The remaining idea, and the one worth trying next, is to stop working in that context at all:
+state the byte-writing half as a standalone lemma over the five canonical limbs, transcribing
+the tail of the extracted `do` block into its statement, and discharge it in a context with
+five hypotheses instead of two hundred. `step*` builds the same term, so the main proof should
+be able to close with a single `exact`.
 -/
 /-- The 32 little-endian bytes of a five-limb, 255-bit number reassemble to the number. -/
 theorem byteAssembly (L0 L1 L2 L3 L4 : Nat)
@@ -165,41 +177,49 @@ theorem to_bytes_spec (a : FieldElement51) (ha : Bnd 52 a) :
   all_goals (try omega)
   -- the top bit of the last byte is clear
   all_goals (
-    have hL4 : i99.val < 2 ^ 51 := by rw [r99, v38]; omega
-    have hL0 : i39.val < 2 ^ 51 := by rw [r39, v18]; omega
-    have hL1 : i52.val < 2 ^ 51 := by rw [r52, v24]; omega
-    have hL2 : i67.val < 2 ^ 51 := by rw [r67, v30]; omega
-    have hL3 : i84.val < 2 ^ 51 := by rw [r84, v36]; omega
+    have hL4 : i99.val < 2 ^ 51 := by rw [r99, v38]; exact Nat.mod_lt _ (by norm_num)
+    have hL0 : i39.val < 2 ^ 51 := by rw [r39, v18]; exact Nat.mod_lt _ (by norm_num)
+    have hL1 : i52.val < 2 ^ 51 := by rw [r52, v24]; exact Nat.mod_lt _ (by norm_num)
+    have hL2 : i67.val < 2 ^ 51 := by rw [r67, v30]; exact Nat.mod_lt _ (by norm_num)
+    have hL3 : i84.val < 2 ^ 51 := by rw [r84, v36]; exact Nat.mod_lt _ (by norm_num)
     have c0 : i40.val = i39.val % 2 ^ 8 := by rw [i40_post, cast8_val]
     have c1 : i42.val = i39.val / 2 ^ 8 % 2 ^ 8 := by rw [i42_post, cast8_val, i41_post1, Nat.shiftRight_eq_div_pow]
     have c2 : i44.val = i39.val / 2 ^ 16 % 2 ^ 8 := by rw [i44_post, cast8_val, i43_post1, Nat.shiftRight_eq_div_pow]
     have c3 : i46.val = i39.val / 2 ^ 24 % 2 ^ 8 := by rw [i46_post, cast8_val, i45_post1, Nat.shiftRight_eq_div_pow]
     have c4 : i48.val = i39.val / 2 ^ 32 % 2 ^ 8 := by rw [i48_post, cast8_val, i47_post1, Nat.shiftRight_eq_div_pow]
     have c5 : i50.val = i39.val / 2 ^ 40 % 2 ^ 8 := by rw [i50_post, cast8_val, i49_post1, Nat.shiftRight_eq_div_pow]
-    have hx6 : i51.val < 2 ^ 3 := by rw [i51_post1, Nat.shiftRight_eq_div_pow]; omega
-    have c6 : i55.val = (i39.val / 2 ^ 48 + i52.val * 2 ^ 3) % 2 ^ 8 := by rw [i55_post, cast8_val, i54_post1, or_step' hx6 (by omega) i53_post1 (by norm_num), i51_post1, Nat.shiftRight_eq_div_pow]
+    have hx6 : i51.val < 2 ^ 3 := by
+      rw [i51_post1, Nat.shiftRight_eq_div_pow]
+      exact Nat.div_lt_of_lt_mul (by rw [show (2:Nat) ^ 48 * 2 ^ 3 = 2 ^ 51 by norm_num]; exact hL0)
+    have c6 : i55.val = (i39.val / 2 ^ 48 + i52.val * 2 ^ 3) % 2 ^ 8 := by rw [i55_post, cast8_val, i54_post1, or_step' hx6 hL1 i53_post1 (by norm_num), i51_post1, Nat.shiftRight_eq_div_pow]
     have c7 : i57.val = i52.val / 2 ^ 5 % 2 ^ 8 := by rw [i57_post, cast8_val, i56_post1, Nat.shiftRight_eq_div_pow]
     have c8 : i59.val = i52.val / 2 ^ 13 % 2 ^ 8 := by rw [i59_post, cast8_val, i58_post1, Nat.shiftRight_eq_div_pow]
     have c9 : i61.val = i52.val / 2 ^ 21 % 2 ^ 8 := by rw [i61_post, cast8_val, i60_post1, Nat.shiftRight_eq_div_pow]
     have c10 : i63.val = i52.val / 2 ^ 29 % 2 ^ 8 := by rw [i63_post, cast8_val, i62_post1, Nat.shiftRight_eq_div_pow]
     have c11 : i65.val = i52.val / 2 ^ 37 % 2 ^ 8 := by rw [i65_post, cast8_val, i64_post1, Nat.shiftRight_eq_div_pow]
-    have hx12 : i66.val < 2 ^ 6 := by rw [i66_post1, Nat.shiftRight_eq_div_pow]; omega
-    have c12 : i70.val = (i52.val / 2 ^ 45 + i67.val * 2 ^ 6) % 2 ^ 8 := by rw [i70_post, cast8_val, i69_post1, or_step' hx12 (by omega) i68_post1 (by norm_num), i66_post1, Nat.shiftRight_eq_div_pow]
+    have hx12 : i66.val < 2 ^ 6 := by
+      rw [i66_post1, Nat.shiftRight_eq_div_pow]
+      exact Nat.div_lt_of_lt_mul (by rw [show (2:Nat) ^ 45 * 2 ^ 6 = 2 ^ 51 by norm_num]; exact hL1)
+    have c12 : i70.val = (i52.val / 2 ^ 45 + i67.val * 2 ^ 6) % 2 ^ 8 := by rw [i70_post, cast8_val, i69_post1, or_step' hx12 hL2 i68_post1 (by norm_num), i66_post1, Nat.shiftRight_eq_div_pow]
     have c13 : i72.val = i67.val / 2 ^ 2 % 2 ^ 8 := by rw [i72_post, cast8_val, i71_post1, Nat.shiftRight_eq_div_pow]
     have c14 : i74.val = i67.val / 2 ^ 10 % 2 ^ 8 := by rw [i74_post, cast8_val, i73_post1, Nat.shiftRight_eq_div_pow]
     have c15 : i76.val = i67.val / 2 ^ 18 % 2 ^ 8 := by rw [i76_post, cast8_val, i75_post1, Nat.shiftRight_eq_div_pow]
     have c16 : i78.val = i67.val / 2 ^ 26 % 2 ^ 8 := by rw [i78_post, cast8_val, i77_post1, Nat.shiftRight_eq_div_pow]
     have c17 : i80.val = i67.val / 2 ^ 34 % 2 ^ 8 := by rw [i80_post, cast8_val, i79_post1, Nat.shiftRight_eq_div_pow]
     have c18 : i82.val = i67.val / 2 ^ 42 % 2 ^ 8 := by rw [i82_post, cast8_val, i81_post1, Nat.shiftRight_eq_div_pow]
-    have hx19 : i83.val < 2 ^ 1 := by rw [i83_post1, Nat.shiftRight_eq_div_pow]; omega
-    have c19 : i87.val = (i67.val / 2 ^ 50 + i84.val * 2 ^ 1) % 2 ^ 8 := by rw [i87_post, cast8_val, i86_post1, or_step' hx19 (by omega) i85_post1 (by norm_num), i83_post1, Nat.shiftRight_eq_div_pow]
+    have hx19 : i83.val < 2 ^ 1 := by
+      rw [i83_post1, Nat.shiftRight_eq_div_pow]
+      exact Nat.div_lt_of_lt_mul (by rw [show (2:Nat) ^ 50 * 2 ^ 1 = 2 ^ 51 by norm_num]; exact hL2)
+    have c19 : i87.val = (i67.val / 2 ^ 50 + i84.val * 2 ^ 1) % 2 ^ 8 := by rw [i87_post, cast8_val, i86_post1, or_step' hx19 hL3 i85_post1 (by norm_num), i83_post1, Nat.shiftRight_eq_div_pow]
     have c20 : i89.val = i84.val / 2 ^ 7 % 2 ^ 8 := by rw [i89_post, cast8_val, i88_post1, Nat.shiftRight_eq_div_pow]
     have c21 : i91.val = i84.val / 2 ^ 15 % 2 ^ 8 := by rw [i91_post, cast8_val, i90_post1, Nat.shiftRight_eq_div_pow]
     have c22 : i93.val = i84.val / 2 ^ 23 % 2 ^ 8 := by rw [i93_post, cast8_val, i92_post1, Nat.shiftRight_eq_div_pow]
     have c23 : i95.val = i84.val / 2 ^ 31 % 2 ^ 8 := by rw [i95_post, cast8_val, i94_post1, Nat.shiftRight_eq_div_pow]
     have c24 : i97.val = i84.val / 2 ^ 39 % 2 ^ 8 := by rw [i97_post, cast8_val, i96_post1, Nat.shiftRight_eq_div_pow]
-    have hx25 : i98.val < 2 ^ 4 := by rw [i98_post1, Nat.shiftRight_eq_div_pow]; omega
-    have c25 : i102.val = (i84.val / 2 ^ 47 + i99.val * 2 ^ 4) % 2 ^ 8 := by rw [i102_post, cast8_val, i101_post1, or_step' hx25 (by omega) i100_post1 (by norm_num), i98_post1, Nat.shiftRight_eq_div_pow]
+    have hx25 : i98.val < 2 ^ 4 := by
+      rw [i98_post1, Nat.shiftRight_eq_div_pow]
+      exact Nat.div_lt_of_lt_mul (by rw [show (2:Nat) ^ 47 * 2 ^ 4 = 2 ^ 51 by norm_num]; exact hL3)
+    have c25 : i102.val = (i84.val / 2 ^ 47 + i99.val * 2 ^ 4) % 2 ^ 8 := by rw [i102_post, cast8_val, i101_post1, or_step' hx25 hL4 i100_post1 (by norm_num), i98_post1, Nat.shiftRight_eq_div_pow]
     have c26 : i104.val = i99.val / 2 ^ 4 % 2 ^ 8 := by rw [i104_post, cast8_val, i103_post1, Nat.shiftRight_eq_div_pow]
     have c27 : i106.val = i99.val / 2 ^ 12 % 2 ^ 8 := by rw [i106_post, cast8_val, i105_post1, Nat.shiftRight_eq_div_pow]
     have c28 : i108.val = i99.val / 2 ^ 20 % 2 ^ 8 := by rw [i108_post, cast8_val, i107_post1, Nat.shiftRight_eq_div_pow]
