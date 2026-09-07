@@ -6,38 +6,20 @@ set_option maxRecDepth 100000
 
 
 /-!
-# `to_bytes` — proved, but not yet in the default build
+# `to_bytes`
 
-This file holds the `to_bytes` correctness proof. It is **not** imported by `Proof.lean`, and
-carries a `.wip` suffix so `lake build` does not pick it up, because it does not build in a
-reasonable time.
+`to_bytes` writes the canonical representative of the element, little-endian. The `q` chain at
+the top computes whether the value is at least `p` — that is, whether `value + 19` carries out
+of bit 254 — and the fold that follows subtracts `p` exactly when it does, so the result is in
+`[0, p)` and the top bit of the last byte is clear, which is what the final `debug_assert!` in
+the extracted code checks.
 
-What it establishes: `to_bytes` writes the canonical representative of the element,
-little-endian. The `q` chain at the top computes whether the value is at least `p` — that is,
-whether `value + 19` carries out of bit 254 — and the fold that follows subtracts `p` exactly
-when it does, so the result is in `[0, p)` and the top bit of the last byte is clear, which is
-what the final `debug_assert!` in the extracted code checks.
-
-## Why it is slow, as far as it has been measured
-
-Bisecting the proof with `sorry` after each stage:
-
-* through `step*` and the write-back facts: **38 s**;
-* adding the thirty-two byte values and the five limb bounds: **7 min**;
-* the rest: did not finish.
-
-So the cost is not in any one tactic. It is in adding facts at all: `step*` leaves roughly two
-hundred hypotheses, several of which have large types (the whole remaining program), and every
-`have` after that pays for the context. Two things were tried and both helped without fixing
-it — lifting the closing arithmetic into `byteAssembly` and `canonicalise` below, which are
-pure statements about naturals and prove in about ten seconds each rather than never; and
-replacing the context-scanning `omega`s in the byte block with direct term proofs.
-
-The remaining idea, and the one worth trying next, is to stop working in that context at all:
-state the byte-writing half as a standalone lemma over the five canonical limbs, transcribing
-the tail of the extracted `do` block into its statement, and discharge it in a context with
-five hypotheses instead of two hundred. `step*` builds the same term, so the main proof should
-be able to close with a single `exact`.
+The two arithmetic halves are lifted out as `byteAssembly` and `canonicalise`, standalone
+statements about naturals. That is not only for readability: `step*` leaves around two hundred
+hypotheses, and closing the same goals in that context is much slower than proving them outside
+it and applying them. The same effect made this file unbuildable for a while: one `omega` in
+the byte block was missing the bound it needed, and searching without it cost more than the
+whole rest of the proof.
 -/
 /-- The 32 little-endian bytes of a five-limb, 255-bit number reassemble to the number. -/
 theorem byteAssembly (L0 L1 L2 L3 L4 : Nat)
@@ -107,7 +89,7 @@ theorem canonicalise (F0 F1 F2 F3 F4 E C Q Q1 Q2 Q3 Q4 M0 C1 M1 C2 M2 C3 M3 C4 M
   omega
 
 namespace Field
-set_option maxHeartbeats 1000000000 in
+set_option maxHeartbeats 4000000 in
 /-- `to_bytes` writes the canonical representative of the element, little-endian. It reduces
 fully: the `q` chain decides whether the value is at least `p`, and subtracts `p` if it is. -/
 theorem to_bytes_spec (a : FieldElement51) (ha : Bnd 52 a) :
@@ -226,7 +208,10 @@ theorem to_bytes_spec (a : FieldElement51) (ha : Bnd 52 a) :
     have c29 : i110.val = i99.val / 2 ^ 28 % 2 ^ 8 := by rw [i110_post, cast8_val, i109_post1, Nat.shiftRight_eq_div_pow]
     have c30 : i112.val = i99.val / 2 ^ 36 % 2 ^ 8 := by rw [i112_post, cast8_val, i111_post1, Nat.shiftRight_eq_div_pow]
     have c31 : i114.val = i99.val / 2 ^ 44 % 2 ^ 8 := by rw [i114_post, cast8_val, i113_post1, Nat.shiftRight_eq_div_pow]
-    have h114 : i114.val < 2 ^ 7 := by rw [c31]; omega
+    have h114 : i114.val < 2 ^ 7 := by
+      rw [c31]
+      exact lt_of_le_of_lt (Nat.mod_le _ _)
+        (Nat.div_lt_of_lt_mul (by rw [show (2:Nat) ^ 44 * 2 ^ 7 = 2 ^ 51 by norm_num]; exact hL4))
     skip)
   on_goal 1 => (
     have h115 : i115.val = i114.val := by rw [i115_post, s32_post]; simp

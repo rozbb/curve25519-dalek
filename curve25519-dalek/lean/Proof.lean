@@ -4,6 +4,7 @@ import Proof.FieldMul
 import Proof.FieldSquare
 import Proof.FieldPow
 import Proof.FieldBytes
+import Proof.FieldToBytes
 import Proof.Swap
 import Proof.Ladder
 import Proof.LadderLoop
@@ -30,6 +31,7 @@ computation with `scalarMul`.
 | `Proof.FieldSquare` | `square_limbs` |
 | `Proof.FieldPow` | `square`, `pow2k`, `pow22501`, `invert` |
 | `Proof.FieldBytes` | `from_bytes` |
+| `Proof.FieldToBytes` | `to_bytes` |
 | `Proof.Swap` | `subtle`'s constant-time conditional swap, on `u64`, `FieldElement51` and `ProjectivePoint` |
 | `Proof.Ladder` | `differential_add_and_double` and `ladder_step` |
 | `Proof.LadderLoop` | `Scalar::bit`, and the 255-step ladder loop |
@@ -52,19 +54,14 @@ ten high partial products in `mul`, and the same two in `square_limbs`.
 
 ## What is missing
 
-Two things, one small and one large.
+The plumbing above the ladder: `as_affine`, `&Scalar * &MontgomeryPoint`, `x25519` itself, and
+the translation between the extracted byte arrays and the specification's `Vector UInt8 32`.
 
-**`FieldElement51::to_bytes`.** Proved, but parked in `Proof/FieldToBytes.lean.wip` because the
-assembled proof does not build in a reasonable time; that file says what to try. Everything
-above the ladder — `as_affine`, `&Scalar * &MontgomeryPoint`, `x25519` itself — waits on it,
-but only as plumbing.
-
-**The mathematics.** `Proof.LadderLoop.ladderLoop` is the ladder as arithmetic in `BaseField`.
-What has to be shown is that it computes the u-coordinate of `n • P`, where `P` is the point
-with the given u-coordinate on Curve25519 *or* on its quadratic twist, and `n` is the clamped
-scalar — including the exceptional cases (`u = 0`, points of order 2, a vanishing `W`). That is
-Bernstein's Theorem 2.1, and against mathlib's `WeierstrassCurve.Affine.Point` it means
-building x-only arithmetic from scratch: projective `xDBL`/`xADD`, their correctness relative
-to the group law, the ladder invariant, and the cofactor argument that the clamping supports.
-This is by far the largest remaining piece, and it is not a small addition to what is here.
+The mathematics is done. `Proof.LadderSpec.ladderLoop_affine` says the loop computes the
+u-coordinate of `m • P₀` for the base point `P₀` on the twist by `d` — and Curve25519 itself is
+the twist by `1`, so the same statement covers both sides of the curve/twist split. The
+exceptional cases are all handled: the point at infinity and the points of order two go through
+`kap`'s projective `(1 : 0)`, and the one genuinely degenerate base point, `u = 0`, is treated
+separately in `ladderLoop_flat`. No cofactor or point-counting argument was needed — the
+ladder's exceptional set turns out to be pinned down by an elementary order-four argument.
 -/
