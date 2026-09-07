@@ -1,5 +1,5 @@
-import Wychelean.Curves.Curve25519.Basic
-import Wychelean.Curves.Curve25519.WeierstrassScaling
+import Curve25519.Basic
+import Curve25519.WeierstrassScaling
 
 open WeierstrassCurve
 

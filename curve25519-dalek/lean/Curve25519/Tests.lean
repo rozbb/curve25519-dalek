@@ -1,4 +1,4 @@
-import Wychelean.Curves.Curve25519
+import Curve25519
 import KnownAnswerTests.Basic
 
 /-!

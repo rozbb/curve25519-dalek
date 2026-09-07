@@ -1,7 +1,7 @@
 import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
 import Mathlib.Data.ZMod.Basic
 import Mathlib.NumberTheory.LegendreSymbol.Basic
-import Wychelean.Curves.Curve25519.Prime25519
+import Curve25519.Prime25519
 
 open WeierstrassCurve
 
