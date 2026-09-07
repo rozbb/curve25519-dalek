@@ -58,16 +58,10 @@ whatever operation comes next. The size discipline is the crate's own: a reduced
 `2^255 = 19` is used in exactly three places — the carry out of the top limb in `reduce`, the
 ten high partial products in `mul`, and the same two in `square_limbs`.
 
-## What is missing
+## What is not here
 
-The plumbing above the ladder: `as_affine`, `&Scalar * &MontgomeryPoint`, `x25519` itself, and
-the translation between the extracted byte arrays and the specification's `Vector UInt8 32`.
+`Curve25519.TwistIndependence` — that the choice of nonresidue makes no difference to
+`_scalarMul`, Theorem 2.1 of Bernstein's Curve25519 paper. The specification fixes the parameter
+to `2`, so the correspondence theorem does not need it.
 
-The mathematics is done. `Proof.LadderSpec.ladderLoop_affine` says the loop computes the
-u-coordinate of `m • P₀` for the base point `P₀` on the twist by `d` — and Curve25519 itself is
-the twist by `1`, so the same statement covers both sides of the curve/twist split. The
-exceptional cases are all handled: the point at infinity and the points of order two go through
-`kap`'s projective `(1 : 0)`, and the one genuinely degenerate base point, `u = 0`, is treated
-separately in `ladderLoop_flat`. No cofactor or point-counting argument was needed — the
-ladder's exceptional set turns out to be pinned down by an elementary order-four argument.
 -/
