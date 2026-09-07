@@ -6,6 +6,7 @@ import Proof.FieldPow
 import Proof.FieldBytes
 import Proof.Swap
 import Proof.Ladder
+import Proof.LadderLoop
 
 /-!
 # The proof of `TopLevelTheorems.x25519_eq_scalarMul`
@@ -24,6 +25,7 @@ Everything under `Proof.` is the correspondence proof, built bottom-up from the 
 | `Proof.FieldBytes` | `from_bytes` and `to_bytes` |
 | `Proof.Swap` | `subtle`'s constant-time conditional swap |
 | `Proof.Ladder` | the combined double-and-differential-add |
+| `Proof.LadderLoop` | scalar bits, and the 255-step ladder loop |
 
 Everything in the field layer is stated the same way: the represented element (`fp`, the value in
 `BaseField`) is what it should be, and the limbs are still small enough (`Bnd k`) for whatever
