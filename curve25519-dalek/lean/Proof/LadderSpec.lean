@@ -164,4 +164,51 @@ theorem ladderLoop_flat (bitOf : Nat → Bool) :
     · simp only [if_true]
       exact ih _ (bitOf i) (xStep_flat _ _ _ _ h2).1 (xStep_flat _ _ _ _ h2).2
 
+/-! ## Reading the answer off -/
+
+/-- Dividing out the projective factor: a representative's affine u-coordinate is the point's,
+and the point at infinity comes out as `0` because `(0 : BaseField)⁻¹ = 0`. -/
+theorem repr_affine (d : BaseField) {p : BaseField × BaseField} {Q : (Twist d).toAffine.Point}
+    (h : Repr d p Q) : p.1 * p.2⁻¹ = uCoord Q / d := by
+  obtain ⟨c, hc, rfl⟩ := h
+  cases Q with
+  | zero =>
+    show c * (1 : BaseField) * (c * 0)⁻¹ = 0 / d
+    simp
+  | some x y hns =>
+    simp only [kap_some, mul_one]
+    rw [mul_comm c (x / d), mul_assoc, mul_inv_cancel₀ hc, mul_one]
+    rfl
+
+/-- What `mul` reads off the loop's final state: the selected half, dehomogenised. The selection
+is the conditional swap that undoes the last step's. -/
+def readout (r : ((BaseField × BaseField) × (BaseField × BaseField)) × Bool) : BaseField :=
+  ((if r.2 then r.1.2 else r.1.1)).1 * ((if r.2 then r.1.2 else r.1.1)).2⁻¹
+
+/-- What the ladder loop computes, started from the identity and the base point: the affine
+u-coordinate of `m • P₀`, where `m` is the integer formed by the bits it has read. -/
+theorem ladderLoop_affine (d : BaseField) (hd : d ≠ 0) (P₀ : (Twist d).toAffine.Point)
+    (hu0 : uCoord P₀ ≠ 0) (bitOf : Nat → Bool) (i : Nat) :
+    readout (ladderLoop bitOf (uCoord P₀ / d) i ((1, 0), (uCoord P₀ / d, 1)) false)
+      = uCoord ((bitsBelow bitOf i) • P₀) / d := by
+  have hP₀ : P₀ ≠ 0 := by rintro rfl; exact hu0 rfl
+  have hinit : Inv d P₀ ((1, 0), (uCoord P₀ / d, 1)) false 0 := by
+    refine ⟨⟨1, one_ne_zero, ?_⟩, ⟨1, one_ne_zero, ?_⟩⟩
+    · simp [zero_nsmul, kap]
+    · simp [kap_of_ne_zero d hP₀]
+  have h := ladderLoop_inv d hd P₀ hP₀ hu0 bitOf i _ false 0 hinit
+  rw [zero_mul, zero_add] at h
+  exact repr_affine d h.1
+
+/-- The degenerate base point: the ladder reports `0`. -/
+theorem ladderLoop_affine_flat (bitOf : Nat → Bool) (i : Nat) :
+    readout (ladderLoop bitOf 0 i ((1, 0), (0, 1)) false) = 0 := by
+  obtain ⟨f1, f2⟩ := ladderLoop_flat bitOf i ((1, 0), (0, 1)) false (Or.inr rfl) (Or.inl rfl)
+  simp only [readout]
+  cases (ladderLoop bitOf 0 i ((1, 0), (0, 1)) false).2
+  · simp only [Bool.false_eq_true, if_false]
+    rcases f1 with h | h <;> simp [h]
+  · simp only [if_true]
+    rcases f2 with h | h <;> simp [h]
+
 end Kummer
