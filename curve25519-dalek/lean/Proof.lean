@@ -13,6 +13,7 @@ import Proof.Bits
 import Proof.Kummer
 import Proof.LadderMath
 import Proof.LadderSpec
+import Proof.X25519
 
 /-!
 # The proof of `TopLevelTheorems.x25519_eq_scalarMul`
@@ -46,6 +47,7 @@ computation with `scalarMul`.
 | `Proof.Kummer` | the x-line of a Montgomery-shaped Weierstrass curve: the doubling and differential-addition identities, and the u-line where curve and twist coincide |
 | `Proof.LadderMath` | `xStep` against those identities, and where it can degenerate |
 | `Proof.LadderSpec` | the ladder loop's invariant: representatives of `m • P₀` and `(m+1) • P₀` |
+| `Proof.X25519` | `as_affine`, `&Scalar * &MontgomeryPoint`, and `x25519` itself |
 
 Everything in the field layer is stated the same way: the represented element (`fp`, the value
 in `BaseField`) is what it should be, and the limbs are still small enough (`Bnd k`) for
