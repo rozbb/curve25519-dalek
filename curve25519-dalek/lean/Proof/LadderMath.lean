@@ -147,4 +147,90 @@ theorem kap_dbl (d : BaseField) (hd : d ≠ 0) (P : (Twist d).toAffine.Point)
     · rw [kap_of_ne_zero d (dbl_ne_zero (twist_shape d) h hy), kap_some, xStep_fst]
       simpa using udbl_twist' d x y hd h hy
 
+/-! ## Differential addition, projectively
+
+The addition half needs one hypothesis, `P ≠ Q`, and the ladder supplies it: the difference of
+the two running points is the base point, which is never the point at infinity. Everything else
+— either summand at infinity, `P = -Q`, and the generic case — is handled. -/
+
+/-- Two affine points with the same x-coordinate are equal or opposite. -/
+theorem eq_or_neg_of_x_eq {W : WeierstrassCurve BaseField} (hs : MontShape W)
+    {x y₁ y₂ : BaseField} (h₁ : W.toAffine.Nonsingular x y₁) (h₂ : W.toAffine.Nonsingular x y₂) :
+    y₁ = y₂ ∨ y₁ = -y₂ := by
+  have e₁ := eq_of_equation hs h₁.1
+  have e₂ := eq_of_equation hs h₂.1
+  have : (y₁ - y₂) * (y₁ + y₂) = 0 := by linear_combination e₁ - e₂
+  rcases mul_eq_zero.mp this with hc | hc
+  · exact Or.inl (by linear_combination hc)
+  · exact Or.inr (by linear_combination hc)
+
+theorem uadd_twist' (d x₁ y₁ x₂ y₂ : BaseField) (hd : d ≠ 0) (hne : x₁ ≠ x₂)
+    (h₁ : (Twist d).toAffine.Nonsingular x₁ y₁)
+    (h₂ : (Twist d).toAffine.Nonsingular x₂ y₂) :
+    uCoord (Affine.Point.some x₁ y₁ h₁ + Affine.Point.some x₂ y₂ h₂) / d
+      * (uCoord (Affine.Point.some x₁ y₁ h₁ - Affine.Point.some x₂ y₂ h₂) / d)
+      * (x₁ / d - x₂ / d) ^ 2 = (x₁ / d * (x₂ / d) - 1) ^ 2 := by
+  have ha4 : (Twist d).a₄ = d ^ 2 := rfl
+  have hx := xadd_point (twist_shape d) h₁ h₂ hne
+  rw [ha4] at hx
+  field_simp
+  linear_combination hx
+
+theorem kap_zeroP (d : BaseField) :
+    kap d (Affine.Point.zero : (Twist d).toAffine.Point) = (1, 0) := rfl
+
+theorem kap_add (d : BaseField) (hd : d ≠ 0) (P Q : (Twist d).toAffine.Point) (hPQ : P ≠ Q) :
+    (kap d (P + Q)).1 * (Field.xStep (kap d P).1 (kap d P).2 (kap d Q).1 (kap d Q).2
+        (uCoord (P - Q) / d)).2.2
+      = (Field.xStep (kap d P).1 (kap d P).2 (kap d Q).1 (kap d Q).2
+          (uCoord (P - Q) / d)).2.1 * (kap d (P + Q)).2 := by
+  cases P with
+  | zero =>
+    cases Q with
+    | zero => exact absurd rfl hPQ
+    | some x y h =>
+      have hz : Affine.Point.zero + Affine.Point.some x y h
+          = (Affine.Point.some x y h : (Twist d).toAffine.Point) := rfl
+      have hD : uCoord (Affine.Point.zero - Affine.Point.some x y h
+          : (Twist d).toAffine.Point) = x := by
+        rw [sub_eq_add_neg, Affine.Point.neg_some]; rfl
+      rw [hz, hD]
+      simp only [kap_some, kap_zero, kap_zeroP, Field.xStep]
+      ring
+  | some x₁ y₁ h₁ =>
+    cases Q with
+    | zero =>
+      have hz : Affine.Point.some x₁ y₁ h₁ + Affine.Point.zero
+          = (Affine.Point.some x₁ y₁ h₁ : (Twist d).toAffine.Point) := rfl
+      have hD : uCoord (Affine.Point.some x₁ y₁ h₁ - Affine.Point.zero
+          : (Twist d).toAffine.Point) = x₁ := rfl
+      rw [hz, hD]
+      simp only [kap_some, kap_zero, kap_zeroP, Field.xStep]
+      ring
+    | some x₂ y₂ h₂ =>
+      by_cases hx : x₁ = x₂
+      · subst hx
+        rcases eq_or_neg_of_x_eq (twist_shape d) h₁ h₂ with hy | hy
+        · exact absurd (by subst hy; rfl) hPQ
+        · have hval : y₁ = (Twist d).toAffine.negY x₁ y₂ := by
+            rw [negY_eq (twist_shape d)]; linear_combination hy
+          subst hval
+          have hsum : (Affine.Point.some x₁ ((Twist d).toAffine.negY x₁ y₂) h₁
+              + Affine.Point.some x₁ y₂ h₂ : (Twist d).toAffine.Point) = 0 := by
+            rw [← Affine.Point.neg_some h₂, neg_add_cancel]
+          rw [hsum, kap_zero]
+          simp only [kap_some, Field.xStep]
+          ring
+      · have hPQ0 : Affine.Point.some x₁ y₁ h₁ + Affine.Point.some x₂ y₂ h₂ ≠ 0 := by
+          intro hc
+          apply hx
+          have : Affine.Point.some x₁ y₁ h₁ = -(Affine.Point.some x₂ y₂ h₂) := by
+            rw [eq_neg_iff_add_eq_zero]; exact hc
+          rw [Affine.Point.neg_some] at this
+          exact congrArg (fun P => uCoord P) this
+        rw [kap_of_ne_zero d hPQ0]
+        simp only [kap_some]
+        rw [xStep_snd]
+        linear_combination 4 * uadd_twist' d x₁ y₁ x₂ y₂ hd hx h₁ h₂
+
 end Kummer
