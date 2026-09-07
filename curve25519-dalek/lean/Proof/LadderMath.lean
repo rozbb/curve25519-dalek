@@ -233,4 +233,81 @@ theorem kap_add (d : BaseField) (hd : d ≠ 0) (P Q : (Twist d).toAffine.Point) 
         rw [xStep_snd]
         linear_combination 4 * uadd_twist' d x₁ y₁ x₂ y₂ hd hx h₁ h₂
 
+/-! ## Projective equality
+
+The ladder carries its two points projectively, so the invariant it maintains is an equality in
+`P¹`. Away from `(0, 0)` that is the same as an exact scaling, and `xStep` — being homogeneous
+— only sees its inputs through it. -/
+
+/-- Projective equality of two points of the u-line. -/
+def PEq (p q : BaseField × BaseField) : Prop := p.1 * q.2 = q.1 * p.2
+
+/-- A pair that is not `(0, 0)`. -/
+def NonDeg (p : BaseField × BaseField) : Prop := p.1 ≠ 0 ∨ p.2 ≠ 0
+
+theorem pEq_refl (p : BaseField × BaseField) : PEq p p := by simp [PEq, mul_comm]
+
+theorem pEq_symm {p q : BaseField × BaseField} (h : PEq p q) : PEq q p := Eq.symm h
+
+/-- `kap` never returns `(0, 0)`. -/
+theorem kap_nondeg (d : BaseField) (P : (Twist d).toAffine.Point) : NonDeg (kap d P) := by
+  cases P with
+  | zero => exact Or.inl (by simp [kap])
+  | some x y h => exact Or.inr (by simp [kap])
+
+/-- Projective equality with non-degenerate pairs means exact scaling. -/
+theorem pEq_exists_smul {p q : BaseField × BaseField} (h : PEq p q)
+    (hp : NonDeg p) (hq : NonDeg q) : ∃ c : BaseField, c ≠ 0 ∧ p = (c * q.1, c * q.2) := by
+  simp only [PEq] at h
+  rcases eq_or_ne q.2 0 with hq2 | hq2
+  · have hq1 : q.1 ≠ 0 := by
+      rcases hq with h' | h'
+      · exact h'
+      · exact absurd hq2 h'
+    have hp2 : p.2 = 0 := by
+      rw [hq2, mul_zero] at h
+      exact (mul_eq_zero.mp h.symm).resolve_left hq1
+    have hp1 : p.1 ≠ 0 := by
+      rcases hp with h' | h'
+      · exact h'
+      · exact absurd hp2 h'
+    refine ⟨p.1 / q.1, div_ne_zero hp1 hq1, Prod.ext ?_ ?_⟩
+    · simp [div_mul_cancel₀ _ hq1]
+    · simp [hq2, hp2]
+  · refine ⟨p.2 / q.2, ?_, Prod.ext ?_ ?_⟩
+    · intro hc
+      have hp2 : p.2 = 0 := by
+        rcases div_eq_zero_iff.mp hc with h' | h'
+        · exact h'
+        · exact absurd h' hq2
+      rw [hp2, mul_zero] at h
+      have hp1 : p.1 = 0 := by
+        rcases mul_eq_zero.mp h with h' | h'
+        · exact h'
+        · exact absurd h' hq2
+      rcases hp with h' | h'
+      · exact h' hp1
+      · exact h' hp2
+    · field_simp
+      linear_combination h
+    · field_simp
+
+/-- `xStep` only sees its inputs up to projective equality. -/
+theorem xStep_pEq {PU PW QU QW PU' PW' QU' QW' D : BaseField}
+    (hP : PEq (PU, PW) (PU', PW')) (hQ : PEq (QU, QW) (QU', QW'))
+    (hPn : NonDeg (PU, PW)) (hPn' : NonDeg (PU', PW'))
+    (hQn : NonDeg (QU, QW)) (hQn' : NonDeg (QU', QW')) :
+    PEq (Field.xStep PU PW QU QW D).1 (Field.xStep PU' PW' QU' QW' D).1
+      ∧ PEq (Field.xStep PU PW QU QW D).2 (Field.xStep PU' PW' QU' QW' D).2 := by
+  obtain ⟨a, ha, hae⟩ := pEq_exists_smul hP hPn hPn'
+  obtain ⟨b, hb, hbe⟩ := pEq_exists_smul hQ hQn hQn'
+  have hPU : PU = a * PU' := congrArg Prod.fst hae
+  have hPW : PW = a * PW' := congrArg Prod.snd hae
+  have hQU : QU = b * QU' := congrArg Prod.fst hbe
+  have hQW : QW = b * QW' := congrArg Prod.snd hbe
+  subst hPU; subst hPW; subst hQU; subst hQW
+  rw [xStep_homog]
+  constructor <;> simp only [PEq] <;> ring
+
+
 end Kummer
