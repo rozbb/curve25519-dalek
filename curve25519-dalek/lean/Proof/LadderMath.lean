@@ -12,7 +12,7 @@ numerator and denominator of the u-line doubling and differential-addition ident
 
 open WeierstrassCurve Kummer
 
-set_option maxRecDepth 10000
+set_option maxRecDepth 200000
 set_option maxHeartbeats 1000000
 
 namespace Kummer
@@ -309,5 +309,51 @@ theorem xStep_pEq {PU PW QU QW PU' PW' QU' QW' D : BaseField}
   rw [xStep_homog]
   constructor <;> simp only [PEq] <;> ring
 
+
+/-! ## Order four
+
+The only way the ladder's differential addition can degenerate to `(0, 0)` is for the two
+running points to have equal u-coordinates squaring to `1`. A point with `u² = 1` has order
+four — doubling it lands on the point of order two with `u = 0` — and that pins the base point
+down to `u = 0`, which is the one case the main argument has to set aside. -/
+
+theorem natCast_ne_zero_of_lt (a : ℕ) (ha : a ≠ 0) (hlt : a < p) : (a : BaseField) ≠ 0 := by
+  rw [Ne, ZMod.natCast_eq_zero_iff]
+  intro hdvd
+  exact absurd (Nat.le_of_dvd (Nat.pos_of_ne_zero ha) hdvd) (by omega)
+
+theorem A_add_two : (1946656 : BaseField) ≠ 0 := by
+  have := natCast_ne_zero_of_lt 1946656 (by norm_num) (by simp only [p]; norm_num)
+  simpa using this
+
+theorem A_sub_two : (1946640 : BaseField) ≠ 0 := by
+  have := natCast_ne_zero_of_lt 1946640 (by norm_num) (by simp only [p]; norm_num)
+  simpa using this
+
+theorem uCoord_neg {W : WeierstrassCurve BaseField} (P : W.toAffine.Point) :
+    uCoord (-P) = uCoord P := by
+  cases P with
+  | zero => rfl
+  | some x y h => rw [Affine.Point.neg_some]; rfl
+
+/-- A point whose u-coordinate squares to `1` has order four: doubling it lands on the point of
+order two with u-coordinate `0`. This is the fact that keeps the ladder out of trouble. -/
+theorem u_dbl_eq_zero (d x y : BaseField) (hd : d ≠ 0)
+    (h : (Twist d).toAffine.Nonsingular x y) (hy : y ≠ 0) (hu : (x / d) ^ 2 = 1) :
+    uCoord (Affine.Point.some x y h + Affine.Point.some x y h) = 0 := by
+  have hdbl := udbl_twist' d x y hd h hy
+  rw [hu] at hdbl
+  simp only [sub_self, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow] at hdbl
+  have hne : (4 : BaseField) * ((x / d) ^ 3 + 486662 * 1 + (x / d)) ≠ 0 := by
+    have hpm : x / d = 1 ∨ x / d = -1 := by
+      have : (x / d - 1) * (x / d + 1) = 0 := by linear_combination hu
+      rcases mul_eq_zero.mp this with hc | hc
+      · exact Or.inl (by linear_combination hc)
+      · exact Or.inr (by linear_combination hc)
+    rcases hpm with hc | hc <;> rw [hc] <;> intro hz
+    · exact A_add_two (by linear_combination hz)
+    · exact A_sub_two (by linear_combination hz)
+  have := (mul_eq_zero.mp hdbl).resolve_right hne
+  exact (div_eq_zero_iff.mp this).resolve_right hd
 
 end Kummer
