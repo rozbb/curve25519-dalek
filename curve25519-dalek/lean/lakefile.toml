@@ -26,6 +26,10 @@ name = "Curve25519"
 [[lean_lib]]
 name = "TopLevelTheorems"
 
+# The correspondence proof: everything `TopLevelTheorems` needs to discharge its statement.
+[[lean_lib]]
+name = "Proof"
+
 # The build's `sorry` check: elaborating it fails the build if any declaration in this project's
 # own modules uses `sorry`. It imports `TopLevelTheorems`, so it is built last and sees everything
 # `lake build` builds. See the module for what it does and does not count.

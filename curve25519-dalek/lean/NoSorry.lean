@@ -8,7 +8,7 @@ declaration in this project's own modules is proved or defined with `sorry`.
 
 ## What counts
 
-The check walks every declaration of every module under `Curve25519`, `ExtractedRustSerial` and
+The check walks every declaration of every module under `Curve25519`, `ExtractedRustSerial`, `Proof` and
 `TopLevelTheorems`, and flags the ones whose type or value mentions `sorryAx`. That is exactly
 the set of `sorry`s written in this project's source.
 
@@ -29,7 +29,7 @@ open Lean
 namespace NoSorry
 
 /-- The module roots that count as this project's own source, as opposed to a dependency's. -/
-def ownRoots : Array Name := #[`Curve25519, `ExtractedRustSerial, `TopLevelTheorems, `NoSorry]
+def ownRoots : Array Name := #[`Curve25519, `ExtractedRustSerial, `Proof, `TopLevelTheorems, `NoSorry]
 
 /-- Is `m` a module of this project rather than of one of its dependencies? -/
 def isOwnModule (m : Name) : Bool :=
