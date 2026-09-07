@@ -65,4 +65,63 @@ theorem cswap1 (a b : Std.U64) :
     rw [ht, hi3v, Nat.xor_comm a.val b.val, ← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor]
   constructor <;> scalar_tac
 
+/-! ## The swap on field elements and on projective points -/
+
+/-- Two five-limb arrays with the same limbs are the same array. -/
+theorem array5_ext {x y : Std.Array Std.U64 5#usize} (h : ∀ i < 5, x.val[i]! = y.val[i]!) :
+    x = y := by
+  apply Subtype.ext
+  have hx : x.val.length = 5 := x.property
+  have hy : y.val.length = 5 := y.property
+  apply List.ext_getElem (by omega)
+  intro i h1 h2
+  have := h i (by omega)
+  rw [List.getElem!_eq_getElem?_getD, List.getElem!_eq_getElem?_getD,
+    List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at this
+  simpa using this
+
+@[step]
+theorem fe_cswap0 (a b : FieldElement51) :
+    FieldElement51.Insts.SubtleConditionallySelectable.conditional_swap a b 0#u8
+      ⦃ (x, y) => x = a ∧ y = b ⦄ := by
+  unfold FieldElement51.Insts.SubtleConditionallySelectable.conditional_swap
+  step*
+  constructor <;>
+    (apply array5_ext
+     intro i hi
+     subst_vars
+     match i, hi with
+     | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ => simp)
+
+@[step]
+theorem fe_cswap1 (a b : FieldElement51) :
+    FieldElement51.Insts.SubtleConditionallySelectable.conditional_swap a b 1#u8
+      ⦃ (x, y) => x = b ∧ y = a ⦄ := by
+  unfold FieldElement51.Insts.SubtleConditionallySelectable.conditional_swap
+  step*
+  constructor <;>
+    (apply array5_ext
+     intro i hi
+     subst_vars
+     match i, hi with
+     | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ => simp)
+
+@[step]
+theorem pp_cswap0 (a b : montgomery.ProjectivePoint) :
+    montgomery.ProjectivePoint.Insts.SubtleConditionallySelectable.conditional_swap a b 0#u8
+      ⦃ (x, y) => x = a ∧ y = b ⦄ := by
+  unfold montgomery.ProjectivePoint.Insts.SubtleConditionallySelectable.conditional_swap
+  step*
+  subst_vars
+  constructor <;> rfl
+
+@[step]
+theorem pp_cswap1 (a b : montgomery.ProjectivePoint) :
+    montgomery.ProjectivePoint.Insts.SubtleConditionallySelectable.conditional_swap a b 1#u8
+      ⦃ (x, y) => x = b ∧ y = a ⦄ := by
+  unfold montgomery.ProjectivePoint.Insts.SubtleConditionallySelectable.conditional_swap
+  step*
+  subst_vars
+  constructor <;> rfl
+
 end Field

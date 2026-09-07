@@ -1,3 +1,10 @@
+import Proof.FieldBytes
+open Aeneas Aeneas.Std Result
+open RustDalekSerial backend.serial.u64.field
+open Limbs Field
+set_option maxRecDepth 100000
+
+
 /-!
 # `to_bytes` — proved, but not yet in the default build
 
@@ -17,14 +24,6 @@ whether `value + 19` carries out of bit 254 — and the fold that follows subtra
 when it does, so the result is in `[0, p)` and the top bit of the last byte is clear, which is
 what the final `debug_assert!` in the extracted code checks.
 -/
-
-import Proof.FieldBytes
-open Aeneas Aeneas.Std Result
-open RustDalekSerial backend.serial.u64.field
-open Limbs Field
-set_option maxRecDepth 100000
-
-
 namespace Field
 set_option maxHeartbeats 1000000000 in
 /-- `to_bytes` writes the canonical representative of the element, little-endian. It reduces
@@ -146,11 +145,31 @@ theorem to_bytes_spec (a : FieldElement51) (ha : Bnd 52 a) :
         show (128#u8).val = 2 ^ 7 from rfl, h115]
       exact and_two_pow_seven _ h114
     scalar_tac)
+  -- Each limb owns six or seven whole bytes plus a boundary byte shared with its neighbour, so
+  -- the byte assembly splits into five one-variable problems and four two-variable ones.
+  have d0 : i39.val = i40.val + 2 ^ 8 * i42.val + 2 ^ 16 * i44.val + 2 ^ 24 * i46.val
+      + 2 ^ 32 * i48.val + 2 ^ 40 * i50.val + 2 ^ 48 * (i39.val / 2 ^ 48) := by
+    rw [c0, c1, c2, c3, c4, c5]; omega
+  have b6 : i55.val = i39.val / 2 ^ 48 + 8 * (i52.val % 32) := by rw [c6]; omega
+  have d1 : i52.val = i52.val % 32 + 2 ^ 5 * (i57.val + 2 ^ 8 * i59.val + 2 ^ 16 * i61.val
+      + 2 ^ 24 * i63.val + 2 ^ 32 * i65.val) + 2 ^ 45 * (i52.val / 2 ^ 45) := by
+    rw [c7, c8, c9, c10, c11]; omega
+  have b12 : i70.val = i52.val / 2 ^ 45 + 64 * (i67.val % 4) := by rw [c12]; omega
+  have d2 : i67.val = i67.val % 4 + 2 ^ 2 * (i72.val + 2 ^ 8 * i74.val + 2 ^ 16 * i76.val
+      + 2 ^ 24 * i78.val + 2 ^ 32 * i80.val + 2 ^ 40 * i82.val)
+      + 2 ^ 50 * (i67.val / 2 ^ 50) := by
+    rw [c13, c14, c15, c16, c17, c18]; omega
+  have b19 : i87.val = i67.val / 2 ^ 50 + 2 * (i84.val % 128) := by rw [c19]; omega
+  have d3 : i84.val = i84.val % 128 + 2 ^ 7 * (i89.val + 2 ^ 8 * i91.val + 2 ^ 16 * i93.val
+      + 2 ^ 24 * i95.val + 2 ^ 32 * i97.val) + 2 ^ 47 * (i84.val / 2 ^ 47) := by
+    rw [c20, c21, c22, c23, c24]; omega
+  have b25 : i102.val = i84.val / 2 ^ 47 + 16 * (i99.val % 16) := by rw [c25]; omega
+  have d4 : i99.val = i99.val % 16 + 2 ^ 4 * (i104.val + 2 ^ 8 * i106.val + 2 ^ 16 * i108.val
+      + 2 ^ 24 * i110.val + 2 ^ 32 * i112.val + 2 ^ 40 * i114.val) := by
+    rw [c26, c27, c28, c29, c30, c31]; omega
   have hV : bytesVal s32 = i39.val + 2 ^ 51 * i52.val + 2 ^ 102 * i67.val
       + 2 ^ 153 * i84.val + 2 ^ 204 * i99.val := by
-    rw [s32_post, s31_post, s30_post, s29_post, s28_post, s27_post, s26_post, s25_post, s24_post, s23_post, s22_post, s21_post, s20_post, s19_post, s18_post, s17_post, s16_post, s15_post, s14_post, s13_post, s12_post, s11_post, s10_post, s9_post, s8_post, s7_post, s6_post, s5_post, s4_post, s3_post, s2_post, s1_post, bytesVal_set32]
-    rw [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18,
-      c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31]
+    rw [s32_post, s31_post, s30_post, s29_post, s28_post, s27_post, s26_post, s25_post, s24_post, s23_post, s22_post, s21_post, s20_post, s19_post, s18_post, s17_post, s16_post, s15_post, s14_post, s13_post, s12_post, s11_post, s10_post, s9_post, s8_post, s7_post, s6_post, s5_post, s4_post, s3_post, s2_post, s1_post, bytesVal_set32, b6, b12, b19, b25]
     omega
   have hC : i39.val + 2 ^ 51 * i52.val + 2 ^ 102 * i67.val + 2 ^ 153 * i84.val
       + 2 ^ 204 * i99.val = eval a % p := by
