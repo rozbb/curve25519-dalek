@@ -129,6 +129,60 @@ theorem clamp_val (b : Std.Array Std.U8 32#usize) :
     if_true]
   norm_num
 
+/-- Clamping clears the low three bits. -/
+theorem and248_mod_eight (x : Nat) : (x &&& 248) % 8 = 0 := by
+  rw [show (8 : Nat) = 2 ^ 3 from rfl, ← Nat.and_two_pow_sub_one_eq_mod,
+    show (2 : Nat) ^ 3 - 1 = 7 from rfl, Nat.and_assoc, show (248 : Nat) &&& 7 = 0 from rfl,
+    Nat.and_zero]
+
+/-- Clamping clears the top bit and sets the next one, so the value is a 255-bit number. -/
+theorem clampedVal_top (x : Nat) : (x &&& 127) ||| 64 < 128 :=
+  Nat.or_lt_two_pow (n := 7)
+    (by rw [show (127 : Nat) = 2 ^ 7 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+        exact Nat.mod_lt _ (by norm_num))
+    (by norm_num)
+
+theorem clampedVal_lt (b : Std.Array Std.U8 32#usize) : clampedVal b < 2 ^ 255 := by
+  have h0 : byteAt b 0 &&& 248 ≤ 248 := Nat.and_le_right
+  have h31 := clampedVal_top (byteAt b 31)
+  have b1 := byteAt_lt b 1
+  have b2 := byteAt_lt b 2
+  have b3 := byteAt_lt b 3
+  have b4 := byteAt_lt b 4
+  have b5 := byteAt_lt b 5
+  have b6 := byteAt_lt b 6
+  have b7 := byteAt_lt b 7
+  have b8 := byteAt_lt b 8
+  have b9 := byteAt_lt b 9
+  have b10 := byteAt_lt b 10
+  have b11 := byteAt_lt b 11
+  have b12 := byteAt_lt b 12
+  have b13 := byteAt_lt b 13
+  have b14 := byteAt_lt b 14
+  have b15 := byteAt_lt b 15
+  have b16 := byteAt_lt b 16
+  have b17 := byteAt_lt b 17
+  have b18 := byteAt_lt b 18
+  have b19 := byteAt_lt b 19
+  have b20 := byteAt_lt b 20
+  have b21 := byteAt_lt b 21
+  have b22 := byteAt_lt b 22
+  have b23 := byteAt_lt b 23
+  have b24 := byteAt_lt b 24
+  have b25 := byteAt_lt b 25
+  have b26 := byteAt_lt b 26
+  have b27 := byteAt_lt b 27
+  have b28 := byteAt_lt b 28
+  have b29 := byteAt_lt b 29
+  have b30 := byteAt_lt b 30
+  simp only [clampedVal]
+  omega
+
+theorem eight_dvd_clampedVal (b : Std.Array Std.U8 32#usize) : 8 ∣ clampedVal b := by
+  have h0 := and248_mod_eight (byteAt b 0)
+  simp only [clampedVal]
+  omega
+
 /-- **`x25519` as one field-arithmetic statement.** Clamp the scalar, run the ladder over its
 bits from the base point the u-coordinate decodes to, and write the affine result. -/
 theorem x25519_spec (k u : Std.Array Std.U8 32#usize) :
