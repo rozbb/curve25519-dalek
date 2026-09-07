@@ -16,17 +16,23 @@ say something other than what it appears to say.
 
 ## What is not yet true
 
-`x25519_eq_scalarMul` is `sorry`. So, today, is the extraction it is about — and that second
-gap is the one that has to close first. Aeneas cannot translate
+`x25519_eq_scalarMul` is `sorry`, and that is now the only thing standing here.
 
-    impl Mul<&Scalar> for &MontgomeryPoint
+The extraction underneath it is complete: every function on `x25519`'s path — the Montgomery
+ladder included — came out of Aeneas with a body, and `RustDalekSerial.x25519` uses no axiom
+beyond Lean's own. What the theorem says about the Rust is therefore a real claim about the
+Rust; it is simply unproved.
 
-("Can't copy a mutable borrow", `montgomery.rs:488`) and writes `sorry` for its body, and it
-does the same for `subtle::ConditionallySelectable::conditional_swap`'s default. Both are on
-`x25519`'s path — `x25519 → mul_clamped → Scalar * MontgomeryPoint` is the ladder itself — so
-`RustDalekSerial.x25519` currently has no body to prove anything about below `mul_clamped`.
-Proving this theorem means first getting a faithful extraction of those two functions; until
-then the statement is a placeholder for the claim, not a claim about the Rust.
+Two things around the extraction are trusted rather than proved, and a reviewer has to check
+both.
+
+`ExtractedRustSerial.FunsExternal` defines `subtle::black_box`, the one function Charon leaves
+foreign, as the identity. That file argues the case.
+
+`../extract_rust_to_lean.sh` extracts the crate with `--no-default-features`, so the `zeroize`
+scrub of the ladder's last scalar bit — the one default feature that reaches `x25519` — is not
+in the extracted code. It writes to a local that is about to be dropped and does not touch the
+returned bytes, so what is proved here holds of the default build too.
 -/
 
 open Aeneas.Std

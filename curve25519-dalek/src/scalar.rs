@@ -872,14 +872,11 @@ impl Scalar {
         scalar.pack()
     }
 
-    /// Get the bits of the scalar, in little-endian order
-    pub(crate) fn bits_le(&self) -> impl DoubleEndedIterator<Item = bool> + '_ {
-        (0..256).map(|i| {
-            // As i runs from 0..256, the bottom 3 bits index the bit, while the upper bits index
-            // the byte. Since self.bytes is little-endian at the byte level, this iterator is
-            // little-endian on the bit level
-            ((self.bytes[i >> 3] >> (i & 7)) & 1u8) == 1
-        })
+    /// Get bit `i` of the scalar, in little-endian order. `i` MUST be less than 256.
+    pub(crate) fn bit(&self, i: usize) -> bool {
+        // The bottom 3 bits of i index the bit, while the upper bits index the byte. Since
+        // self.bytes is little-endian at the byte level, this is little-endian on the bit level
+        ((self.bytes[i >> 3] >> (i & 7)) & 1u8) == 1
     }
 
     /// Compute a width-\\(w\\) "Non-Adjacent Form" of this scalar.

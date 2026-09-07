@@ -132,9 +132,15 @@ impl<'a> Sub<&'a FieldElement51> for &FieldElement51 {
         //
         // Note the constant added in limb 0 is 2^55 - 304, hence our
         // precondition
-        FieldElement51::reduce(core::array::from_fn(|i| {
-            self.0[i] + SIXTEEN_P[i] - _rhs.0[i]
-        }))
+        // Written out limb by limb because `core::array::from_fn` has no model in the Aeneas
+        // toolchain `lean/` extracts this function with, and this is on `x25519`'s path.
+        FieldElement51::reduce([
+            self.0[0] + SIXTEEN_P[0] - _rhs.0[0],
+            self.0[1] + SIXTEEN_P[1] - _rhs.0[1],
+            self.0[2] + SIXTEEN_P[2] - _rhs.0[2],
+            self.0[3] + SIXTEEN_P[3] - _rhs.0[3],
+            self.0[4] + SIXTEEN_P[4] - _rhs.0[4],
+        ])
     }
 }
 

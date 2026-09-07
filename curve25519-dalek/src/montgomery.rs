@@ -192,13 +192,7 @@ impl MontgomeryPoint {
         // Go through the bits from most to least significant, using a sliding window of 2
         let mut prev_bit = false;
         for cur_bit in bits {
-            let choice: u8 = (prev_bit ^ cur_bit) as u8;
-
-            debug_assert!(choice == 0 || choice == 1);
-
-            ProjectivePoint::conditional_swap(&mut x0, &mut x1, choice.into());
-            differential_add_and_double(&mut x0, &mut x1, &affine_u);
-
+            ladder_step(&mut x0, &mut x1, &affine_u, prev_bit, cur_bit);
             prev_bit = cur_bit;
         }
         // The final value of prev_bit above is scalar.bits()[0], i.e., the LSB of scalar
@@ -397,6 +391,15 @@ impl ConditionallySelectable for ProjectivePoint {
             W: FieldElement::conditional_select(&a.W, &b.W, choice),
         }
     }
+
+    /// The default `conditional_swap` swaps through a copy of `Self`, which Aeneas — the
+    /// toolchain `lean/` extracts the ladder with — cannot follow ("Can't copy a mutable
+    /// borrow"), and cannot be told to skip either. Swapping the coordinates costs nothing
+    /// extra: `FieldElement`'s own `conditional_swap` is the masked one, not the default.
+    fn conditional_swap(a: &mut ProjectivePoint, b: &mut ProjectivePoint, choice: Choice) {
+        FieldElement::conditional_swap(&mut a.U, &mut b.U, choice);
+        FieldElement::conditional_swap(&mut a.W, &mut b.W, choice);
+    }
 }
 
 impl ProjectivePoint {
@@ -410,6 +413,26 @@ impl ProjectivePoint {
         let u = &self.U * &self.W.invert();
         MontgomeryPoint(u.to_bytes())
     }
+}
+
+/// Perform one step of the Montgomery ladder: swap \\(x\_0\\) and \\(x\_1\\) if this bit of the
+/// scalar differs from the last, then double and add.
+///
+/// Shared by [`MontgomeryPoint::mul_bits_be`], which takes the bits as an `Iterator`, and by
+/// multiplication by a `Scalar`, which reads them out of the scalar by index.
+fn ladder_step(
+    x0: &mut ProjectivePoint,
+    x1: &mut ProjectivePoint,
+    affine_u: &FieldElement,
+    prev_bit: bool,
+    cur_bit: bool,
+) {
+    let choice: u8 = (prev_bit ^ cur_bit) as u8;
+
+    debug_assert!(choice == 0 || choice == 1);
+
+    ProjectivePoint::conditional_swap(x0, x1, choice.into());
+    differential_add_and_double(x0, x1, affine_u);
 }
 
 /// Perform the double-and-add step of the Montgomery ladder.
@@ -485,10 +508,37 @@ impl Mul<&Scalar> for &MontgomeryPoint {
     type Output = MontgomeryPoint;
 
     /// Given `self` \\( = u\_0(P) \\), and a `Scalar` \\(n\\), return \\( u\_0(\[n\]P) \\)
-    fn mul(self, scalar: &Scalar) -> MontgomeryPoint {
+    // The scalar is `n`, not `scalar`: Aeneas lifts the loop below into a definition of its
+    // own, where a binding called `scalar` shadows the namespace it extracts the `scalar`
+    // module to, and `scalar::Scalar` stops resolving.
+    fn mul(self, n: &Scalar) -> MontgomeryPoint {
         // We multiply by the integer representation of the given Scalar. By scalar invariant #1,
         // the MSB is 0, so we can skip it.
-        self.mul_bits_be(scalar.bits_le().rev().skip(1))
+        //
+        // This is `self.mul_bits_be(n.bits_le().rev().skip(1))` with the bits walked by index.
+        // Aeneas, which `lean/` extracts this function with, cannot follow the iterator
+        // adapters, and this is the function the X25519 proof is about.
+        let affine_u = FieldElement::from_bytes(&self.0);
+        let mut x0 = ProjectivePoint::identity();
+        let mut x1 = ProjectivePoint {
+            U: affine_u,
+            W: FieldElement::ONE,
+        };
+
+        let mut prev_bit = false;
+        let mut i = 255;
+        while i > 0 {
+            i -= 1;
+            let cur_bit = n.bit(i);
+            ladder_step(&mut x0, &mut x1, &affine_u, prev_bit, cur_bit);
+            prev_bit = cur_bit;
+        }
+        ProjectivePoint::conditional_swap(&mut x0, &mut x1, Choice::from(prev_bit as u8));
+        // Don't leave the bit in the stack
+        #[cfg(feature = "zeroize")]
+        prev_bit.zeroize();
+
+        x0.as_affine()
     }
 }
 

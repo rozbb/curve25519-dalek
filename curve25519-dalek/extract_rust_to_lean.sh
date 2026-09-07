@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -ux
+set -eux
 
 AENEAS_VERSION="b59d5188c082f704a418c7cb4e52ad69328002d1"
 
@@ -15,8 +15,7 @@ AENEAS="nix run github:AeneasVerif/aeneas/${AENEAS_VERSION} \
 
 export RUSTFLAGS='--cfg curve25519_dalek_backend="serial"'
 
-# Three flags beyond a plain `--preset=aeneas`, each working around something the toolchain
-# cannot do yet. Drop them as the upstream gaps close, and check the result still compiles.
+# Three flags beyond a plain `--preset=aeneas`.
 #
 #   --start-from 'curve25519_dalek::x25519'
 #     Translate x25519's call graph rather than the whole crate. Whole-crate extraction does
@@ -26,30 +25,39 @@ export RUSTFLAGS='--cfg curve25519_dalek_backend="serial"'
 #     crate — and expect to have to fix those errors first.
 #
 #   --include 'subtle::_'
-#     Translate `subtle`'s bodies rather than leaving them foreign. Without it,
-#     `ConditionallySelectable::{conditional_assign,conditional_swap}` come out as axioms,
-#     and Aeneas's `impl_def` cannot untangle the self-reference in an instance whose
-#     defaulted fields it cannot unfold: `impl_def: could not resolve recursive fields`. The
-#     Montgomery ladder uses `conditional_swap`, so this is on x25519's path.
+#     Translate `subtle`'s bodies rather than leaving them foreign. Without it
+#     `ConditionallySelectable`'s methods are opaque, and Aeneas's `impl_def` cannot build an
+#     instance whose defaulted fields it is unable to unfold: `impl_def: could not resolve
+#     recursive fields`. The Montgomery ladder is on x25519's path, so this matters.
 #
-#   --opaque 'core::iter::adapters::_'
-#     Keeps the iterator adapters out of the transparent closure. They are reachable only
-#     through bodies Aeneas already fails to translate (see the note at the bottom), so
-#     nothing that is currently modelled is lost.
+#   --opaque 'subtle::black_box'
+#     `black_box` reads through a raw pointer (`core::ptr::read_volatile(&input)`), which
+#     Charon cannot translate at all — left alone it fails the whole function. Opaque, it
+#     becomes the one external function of the extraction, and
+#     `lean/ExtractedRustSerial/FunsExternal.lean` gives it its meaning by hand.
+#
+#   -- --no-default-features
+#     Everything after the bare `--` goes to `cargo build`. Of the default features only
+#     `zeroize` reaches x25519, and only as the ladder's scrub of the last scalar bit.
+#     `Zeroize::zeroize` also writes through a raw pointer, so this keeps it out.
+#     The scrub is a no-op on the value `x25519` computes, so what is proved about this build
+#     holds of the default build too.
 $CHARON cargo --preset=aeneas \
     --start-from 'curve25519_dalek::x25519' \
     --include 'subtle::_' \
-    --opaque 'core::iter::adapters::_'
+    --opaque 'subtle::black_box' \
+    -- --no-default-features
 
-$AENEAS ../curve25519_dalek.llbc -backend lean -loops-to-rec -namespace RustDalekSerial
+# `-split-files` puts the external functions in a file of their own, so that the models we
+# write for them are not overwritten by the next extraction. Aeneas writes
+# `FunsExternal_Template.lean`; `FunsExternal.lean` next to it is ours and is not generated.
+# `-subdir` keeps the generated modules under `ExtractedRustSerial.`, which is what
+# `lean/ExtractedRustSerial.lean` and `Funs.lean`'s own imports expect.
+$AENEAS ../curve25519_dalek.llbc -backend lean -loops-to-rec -namespace RustDalekSerial \
+    -split-files -subdir ExtractedRustSerial -dest ./lean
 
-# Aeneas emits `Iterator` fields that its own Lean model does not declare, so its output does
-# not typecheck as it stands. The script explains the gap and drops exactly those fields.
-./strip_unmodelled_iterator_fields.py ../Curve25519Dalek.lean
-
-mv ../Curve25519Dalek.lean ./lean/ExtractedRustSerial.lean
+# The template is only ever a starting point for `FunsExternal.lean`; keep it out of the tree.
+# If a later extraction pulls in an external function that `FunsExternal.lean` does not define,
+# `lake build` will say so — recover the signature by re-running this without the `rm`.
+rm ./lean/ExtractedRustSerial/FunsExternal_Template.lean
 rm ../curve25519_dalek.llbc
-
-# Note: Aeneas cannot translate four bodies on this path and writes `sorry` for each. The one
-# that matters is `MontgomeryPoint * Scalar` — the ladder itself — which fails with "Can't
-# copy a mutable borrow". `lean/TopLevelTheorems.lean` says what that costs the theorem.
