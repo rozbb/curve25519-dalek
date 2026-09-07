@@ -11,6 +11,7 @@ numerator and denominator of the u-line doubling and differential-addition ident
 -/
 
 open WeierstrassCurve Kummer
+open X25519
 
 set_option maxRecDepth 200000
 set_option maxHeartbeats 1000000

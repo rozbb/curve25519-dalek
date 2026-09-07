@@ -23,7 +23,7 @@ import Proof.Translation
 Everything under `Proof.` is the correspondence proof, built bottom-up from the extracted Rust.
 It is **not finished**: what is here reduces `curve25519_dalek::x25519` to an explicit
 computation in `BaseField`, and what is missing is the mathematics that identifies that
-computation with `scalarMul`.
+computation with `X25519.x25519`.
 
 ## The field layer
 
@@ -62,8 +62,8 @@ ten high partial products in `mul`, and the same two in `square_limbs`.
 
 ## What is not here
 
-`Curve25519.TwistIndependence` — that the choice of nonresidue makes no difference to
-`_scalarMul`, Theorem 2.1 of Bernstein's Curve25519 paper. The specification fixes the parameter
+`X25519.TwistIndependence` — that the choice of nonresidue makes no difference to
+`scalarMulGeneric`, Theorem 2.1 of Bernstein's Curve25519 paper. The specification fixes the parameter
 to `2`, so the correspondence theorem does not need it.
 
 -/

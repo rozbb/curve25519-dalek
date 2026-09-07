@@ -12,6 +12,7 @@ integer the bytes spell out, with bit 255 dropped — which is exactly what RFC 
 open Aeneas Aeneas.Std Result
 open RustDalekSerial backend.serial.u64.field
 open Limbs Field
+open X25519
 
 set_option maxRecDepth 10000
 set_option maxHeartbeats 4000000

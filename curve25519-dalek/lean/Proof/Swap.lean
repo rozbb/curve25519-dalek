@@ -12,6 +12,7 @@ below are stated at the two literal choices, because that is how the ladder uses
 open Aeneas Aeneas.Std Result
 open RustDalekSerial backend.serial.u64.field
 open Limbs Field
+open X25519
 
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 100000

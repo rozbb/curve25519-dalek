@@ -10,6 +10,7 @@ of written twice. The bounds and the two uses of `2^255 = 19` are the same.
 open Aeneas Aeneas.Std Result
 open RustDalekSerial backend.serial.u64.field
 open Limbs Field
+open X25519
 
 set_option maxRecDepth 10000
 set_option maxHeartbeats 4000000

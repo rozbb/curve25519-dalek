@@ -2,6 +2,7 @@ import Proof.FieldBytes
 open Aeneas Aeneas.Std Result
 open RustDalekSerial backend.serial.u64.field
 open Limbs Field
+open X25519
 set_option maxRecDepth 100000
 
 

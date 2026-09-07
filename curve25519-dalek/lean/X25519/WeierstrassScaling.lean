@@ -3,7 +3,7 @@ import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
 /-!
 # Scaling isomorphisms between Weierstrass curves
 
-This file is used by `Wychelean.DH.X25519.TwistIndependence`.
+This file is used by `X25519.TwistIndependence`.
 
 Two Weierstrass curves whose coefficients are related by `aᵢ' = sⁱ·aᵢ` for a nonzero `s` are
 isomorphic: the map `(x, y) ↦ (s²x, s³y)` carries the affine points of one onto the affine points

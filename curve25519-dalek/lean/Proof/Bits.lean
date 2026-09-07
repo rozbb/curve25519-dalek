@@ -12,6 +12,7 @@ integer determines the array.
 
 open Aeneas Aeneas.Std
 open Field Kummer
+open X25519
 
 set_option maxHeartbeats 4000000
 

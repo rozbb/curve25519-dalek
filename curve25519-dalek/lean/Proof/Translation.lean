@@ -11,11 +11,12 @@ wrong translation would make it say something other than what it appears to say.
 
 The rest of the file checks them against the three places RFC 7748 reads or writes bytes —
 `decodeUCoordinate`, `decodeScalar` and `encodeUCoordinate` — and ends with
-`ladder_eq_scalarMul`, which puts the ladder's answer into the specification's vocabulary. That
+`ladder_eq_x25519`, which puts the ladder's answer into the specification's vocabulary. That
 lemma and `eq_ok_of_spec` are all the top-level theorem needs.
 -/
 
 open Aeneas.Std WeierstrassCurve Kummer Field
+open X25519
 
 set_option maxRecDepth 100000
 
@@ -178,16 +179,16 @@ theorem eq_ok_of_spec {α} {x : Aeneas.Std.Result α} {q : Aeneas.Std.WP.Post α
 /-! ## The ladder's answer, in the specification's vocabulary -/
 
 /-- Everything the correspondence needs, on one line: the number the ladder computes from `u`
-and the clamped bytes `c` is the number `scalarMul` writes out. -/
-theorem ladder_eq_scalarMul (u k c : Aeneas.Std.Array Aeneas.Std.U8 32#usize)
+and the clamped bytes `c` is the number `X25519.x25519` writes out. -/
+theorem ladder_eq_x25519 (u k c : Aeneas.Std.Array Aeneas.Std.U8 32#usize)
     (hc : bytesVal c = clampedVal k) :
     (Kummer.readout (ladderLoop (bitAt c) (uOf u) 255 ((1, 0), (uOf u, 1)) false)).val
-      = bytesVal (toRustBytes (scalarMul (ofRustBytes u) (ofRustBytes k))) := by
+      = bytesVal (toRustBytes (X25519.x25519 (ofRustBytes k) (ofRustBytes u))) := by
   have hbits : Kummer.bitsBelow (bitAt c) 255 = clampedVal k := by
     rw [bitsBelow_bitAt_255 c (by rw [hc]; exact clampedVal_lt k), hc]
   have huu : uOf u = ((decodeUCoordinate (ofRustBytes u) : Nat) : BaseField) := by
     rw [uOf, decodeUCoordinate_eq]
-  rw [scalarMul, _scalarMul, encode_bytesVal]
+  rw [X25519.x25519, scalarMulGeneric, encode_bytesVal]
   refine congrArg _ ?_
   rw [Kummer.ladder_eq_spec (uOf u) (clampedVal k) (eight_dvd_clampedVal k) (bitAt c) hbits,
     huu, ← decodeScalar_eq k]

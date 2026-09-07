@@ -1,5 +1,5 @@
-import Wychelean.DH.X25519
-import RunTests.Basic
+import X25519
+import KnownAnswerTests.Basic
 
 /-!
 # X25519 known-answer tests
@@ -13,12 +13,12 @@ itself prints. Where a test needs a number the RFC does not print — the clampe
 the comment says so and gives the rule it was derived from.
 
 This module is built by `lake test`, not by `lake build`; it is deliberately not imported by
-`Wychelean.DH.X25519`.
+`X25519`.
 -/
 
 namespace X25519.Tests
 
-open RunTests
+open KnownAnswerTests
 
 /-! ## Vectors -/
 

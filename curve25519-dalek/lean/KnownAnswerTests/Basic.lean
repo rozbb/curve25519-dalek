@@ -2,7 +2,7 @@
 # Known-answer test harness
 
 A small harness for the known-answer tests that live next to each specification, e.g.
-`Curve25519.Tests`. `KnownAnswerTests.Main` collects every suite and runs it.
+`X25519.Tests`. `KnownAnswerTests.Main` collects every suite and runs it.
 
 Byte strings are written as the hex the source documents print, so a reader can check a test
 vector against its specification by eye rather than by transcribing bytes.

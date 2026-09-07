@@ -18,9 +18,9 @@ path = "../../../aeneas/backends/lean"
 name = "ExtractedRustSerial"
 
 # The audited specification: X25519 as RFC 7748 defines it, on top of mathlib's Weierstrass
-# curves. `lake build Curve25519` builds just this side.
+# curves. `lake build X25519` builds just this side.
 [[lean_lib]]
-name = "Curve25519"
+name = "X25519"
 
 # The audit surface: the correspondence between the extracted Rust and the specification.
 [[lean_lib]]
@@ -37,7 +37,7 @@ name = "Proof"
 name = "NoSorry"
 
 # The known-answer test harness. The suites it runs live next to the specifications they test
-# (`Curve25519/Tests.lean`) and are pulled in by `KnownAnswerTests.Main`, so they are built by
+# (`X25519/Tests.lean`) and are pulled in by `KnownAnswerTests.Main`, so they are built by
 # `lake test` but not by `lake build`.
 [[lean_lib]]
 name = "KnownAnswerTests"

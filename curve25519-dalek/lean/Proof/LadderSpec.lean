@@ -15,6 +15,7 @@ arithmetic degenerates; `ladderLoop_flat` covers that case separately, and both 
 -/
 
 open WeierstrassCurve Kummer Field
+open X25519
 
 set_option maxHeartbeats 1000000
 

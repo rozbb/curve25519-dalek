@@ -1,5 +1,5 @@
 import ExtractedRustSerial
-import Curve25519
+import X25519
 
 /-!
 # Limb arithmetic for `FieldElement51`
@@ -22,6 +22,7 @@ set_option maxRecDepth 10000
 
 open Aeneas Aeneas.Std Result
 open RustDalekSerial backend.serial.u64.field
+open X25519
 
 namespace Limbs
 

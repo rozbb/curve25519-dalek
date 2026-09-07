@@ -1,5 +1,5 @@
-import Wychelean.DH.X25519.Basic
-import Wychelean.DH.X25519.WeierstrassScaling
+import X25519.Basic
+import X25519.WeierstrassScaling
 
 open WeierstrassCurve
 
@@ -19,7 +19,7 @@ curve and all of its twists inside `E(Fₚ²)` at once, so the choice of twist n
 twists are instead parametrised by the nonresidue `d`, and the corresponding statement is that
 `scalarMulGeneric d hd` does not depend on `d`.
 
-The mechanism is the isomorphism of `Wychelean.DH.X25519.WeierstrassScaling`. Writing
+The mechanism is the isomorphism of `X25519.WeierstrassScaling`. Writing
 `d' = s²d` — any two nonresidues differ by a square — the map `(x, y) ↦ (s²x, s³y)` is a group
 isomorphism from the twist by `d` to the twist by `d'`. It scales the Weierstrass X-coordinate by `s²`, which is exactly
 the factor undone by dividing by `d` versus `d'` at the end, so the u-coordinate of `n·P` comes out

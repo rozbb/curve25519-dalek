@@ -1,4 +1,4 @@
-import Curve25519
+import X25519
 
 /-!
 # The x-line of a Montgomery-shaped Weierstrass curve
@@ -16,6 +16,7 @@ and then lifted to mathlib's `Affine.Point` addition.
 -/
 
 open WeierstrassCurve
+open X25519
 
 set_option maxRecDepth 10000
 set_option maxHeartbeats 1000000

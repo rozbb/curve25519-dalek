@@ -1,7 +1,7 @@
 import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
 import Mathlib.Data.ZMod.Basic
 import Mathlib.NumberTheory.LegendreSymbol.Basic
-import Wychelean.DH.X25519.Prime25519
+import X25519.Prime25519
 
 open WeierstrassCurve
 
@@ -13,7 +13,7 @@ definitions are
 * `x25519` — Just `scalarMulGeneric` with `d = 2`
 * `basepointMul` — Just `x25519` with the point set to the basepoint
 
-We prove in `Wychelean.DH.X25519.TwistIndependence` that any appropriate choice of `d` in
+We prove in `X25519.TwistIndependence` that any appropriate choice of `d` in
 `scalarMulGeneric` produces the same output. In other words: all twists are isomorphic, and the
 choice of `d` does not affect the final u-coordinate when doing scalar multiplication
 -/
@@ -321,7 +321,7 @@ def scalarMulGeneric (d: BaseField) (hd: ¬ IsSquare d) (scalar point: Vector UI
 
 /--
 `scalarMulGeneric` with the twisting parameter fixed to 2. By `scalarMulGeneric_indep_d` in
-`Wychelean.DH.X25519.TwistIndependence` any other nonresidue gives the same function.
+`X25519.TwistIndependence` any other nonresidue gives the same function.
 -/
 def x25519 (scalar point: Vector UInt8 32): Vector UInt8 32 :=
   scalarMulGeneric 2 two_not_square scalar point
