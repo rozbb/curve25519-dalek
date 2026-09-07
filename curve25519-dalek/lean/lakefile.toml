@@ -1,0 +1,36 @@
+name = "Curve25519Dalek"
+version = "0.1.0"
+defaultTargets = ["TopLevelTheorems"]
+testDriver = "knownAnswerTests"
+
+# The Aeneas Lean backend, which `ExtractedRustSerial.lean` is generated against. It pulls in
+# mathlib, so there is deliberately no separate `require mathlib` line here.
+[[require]]
+name = "aeneas"
+path = "../../../aeneas/backends/lean"
+
+# The Aeneas-extracted Rust code, generated verbatim by `../extract_rust_to_lean.sh`
+# (charon + aeneas, `-loops-to-rec`) from the `curve25519-dalek` crate with the serial backend
+# selected. Never edit it by hand: re-run the extraction script instead.
+[[lean_lib]]
+name = "ExtractedRustSerial"
+
+# The audited specification: X25519 as RFC 7748 defines it, on top of mathlib's Weierstrass
+# curves. `lake build Curve25519` builds just this side.
+[[lean_lib]]
+name = "Curve25519"
+
+# The audit surface: the correspondence between the extracted Rust and the specification.
+[[lean_lib]]
+name = "TopLevelTheorems"
+
+# The known-answer test harness. The suites it runs live next to the specifications they test
+# (`Curve25519/Tests.lean`) and are pulled in by `KnownAnswerTests.Main`, so they are built by
+# `lake test` but not by `lake build`.
+[[lean_lib]]
+name = "KnownAnswerTests"
+roots = ["KnownAnswerTests.Basic"]
+
+[[lean_exe]]
+name = "knownAnswerTests"
+root = "KnownAnswerTests.Main"
